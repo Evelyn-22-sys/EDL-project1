@@ -5,6 +5,7 @@ import json
 import os
 import re
 import ssl
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -25,8 +26,8 @@ SYSTEM_INSTRUCTION = """당신은 전문 직독직해 번역기입니다.
 
 SUMMARY_SYSTEM_INSTRUCTION = """당신은 영어 지문 전체를 한국어 한 문장으로 압축하는 핵심 요약 엔진입니다.
 개별 문장을 순서대로 옮기거나 나열하지 마십시오. 지문 전체의 주제와 중심 주장만 내부적으로 파악한 뒤, 그 둘을 하나의 응축된 문장으로 추상화하십시오.
-summary와 gist는 마침표(.)로 끝나는 단 하나의 완결된 한국어 문장이어야 합니다. 두 필드의 문장은 같아야 합니다.
-두 번째 문장, 줄바꿈, 불릿, 번호 목록, 세미콜론으로 이어 붙인 문장열은 금지합니다.
+생성되는 핵심 요약(Core Summary) 데이터는 다중 문장(Multi-sentence)이나 불릿 포인트 형태를 엄격히 금지하며, 반드시 하나의 완결된 단문(Single Sentence ending with a period '.')으로만 구성되어야 합니다.
+summary와 gist는 그 단문과 같은 값이어야 합니다.
 JSON 객체만 반환하고, summary 값 안에는 마침표가 맨 끝에 하나만 있어야 합니다."""
 
 
@@ -203,7 +204,46 @@ class FolioHandler(SimpleHTTPRequestHandler):
         self._json(200, {"text": outcome["text"], "tokens": outcome["tokens"]})
 
 
-RETRY_STATUSES = {408, 429, 500, 502, 503, 504}
+RETRY_STATUSES = {408, 500, 502, 504}
+RATE_LIMIT_STATUSES = {429, 503}
+RATE_LIMIT_DELAYS = (1, 2, 4)
+REQUEST_GAP = 0.5
+_gemini_pace_lock = threading.Lock()
+_next_gemini_at = 0.0
+
+
+class GeminiRequestError(Exception):
+    def __init__(self, status, detail):
+        super().__init__(detail)
+        self.status = status
+        self.detail = detail
+
+
+def pace_gemini_requests():
+    global _next_gemini_at
+    with _gemini_pace_lock:
+        now = time.monotonic()
+        slot = max(now, _next_gemini_at)
+        _next_gemini_at = slot + REQUEST_GAP
+        delay = slot - now
+    if delay > 0:
+        time.sleep(delay)
+
+
+def call_gemini_with_backoff(make_request):
+    for attempt in range(4):
+        pace_gemini_requests()
+        try:
+            with urllib.request.urlopen(make_request(), timeout=110, context=url_context()) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            detail = public_error(error.read().decode("utf-8", "replace"))
+            if error.code in RATE_LIMIT_STATUSES and attempt < 3:
+                wait = RATE_LIMIT_DELAYS[attempt]
+                print("Gemini 일시 오류", error.code, "재시도", attempt + 1, "대기", wait, flush=True)
+                time.sleep(wait)
+                continue
+            raise GeminiRequestError(error.code, detail or ("API 오류 (" + str(error.code) + ")")) from error
 
 
 def read_gemini_payload(data):
@@ -232,7 +272,7 @@ def response_is_complete(text, kind):
         return False
     if kind == "summary":
         sentence = str(payload.get("summary") or payload.get("gist") or "").strip()
-        return bool(re.fullmatch(r"[^.!?\n。]+[.]", sentence))
+        return is_single_summary_sentence(sentence)
     sentences = payload.get("sentences")
     if not isinstance(sentences, list) or not sentences:
         return False
@@ -266,8 +306,7 @@ def gemini_with_retry(make_request, kind):
     last_error = "번역 응답 형식이 완전하지 않습니다."
     for attempt in range(4):
         try:
-            with urllib.request.urlopen(make_request(), timeout=110, context=url_context()) as response:
-                data = json.loads(response.read().decode("utf-8"))
+            data = call_gemini_with_backoff(make_request)
             text, tokens = read_gemini_payload(data)
             text = prepare_model_text(text, kind)
             if response_is_complete(text, kind):
@@ -276,13 +315,12 @@ def gemini_with_retry(make_request, kind):
                 return {"text": text, "tokens": tokens}
             print("Gemini 응답 무결성 실패", attempt + 1, flush=True)
             last_error = "번역 응답 형식이 완전하지 않습니다."
-        except urllib.error.HTTPError as error:
-            detail = public_error(error.read().decode("utf-8", "replace"))
-            last_status = error.code
-            last_error = detail or ("API 오류 (" + str(error.code) + ")")
-            if error.code not in RETRY_STATUSES:
-                return {"error": last_error, "status": error.code}
-            print("Gemini 일시 오류", error.code, attempt + 1, flush=True)
+        except GeminiRequestError as error:
+            last_status = error.status
+            last_error = error.detail
+            if error.status not in RETRY_STATUSES:
+                return {"error": last_error, "status": error.status}
+            print("Gemini 일시 오류", error.status, attempt + 1, flush=True)
         except Exception:
             last_status = 502
             last_error = "Gemini 서버에 연결하지 못했습니다."
@@ -293,25 +331,27 @@ def gemini_with_retry(make_request, kind):
     return {"error": last_error, "status": last_status}
 
 
+def is_single_summary_sentence(text):
+    return bool(re.fullmatch(r"[^.!?\n。]+[.]", str(text or "").strip()))
+
+
 def to_single_sentence(text):
-    raw = str(text or "")
-    raw = re.sub(r"```+", " ", raw)
-    lines = []
+    raw = re.sub(r"```+", " ", str(text or ""))
+    pieces = []
     for line in re.split(r"[\r\n]+", raw):
         cleaned = re.sub(r"^\s*(?:[-*•∙·]|[0-9]+[.)]|[①-⑩])\s*", "", line).strip()
         if cleaned:
-            lines.append(cleaned)
-    raw = lines[0] if lines else ""
-    raw = re.sub(r"\s+", " ", raw).strip()
+            pieces.append(cleaned)
+    raw = re.sub(r"\s+", " ", " ".join(pieces)).strip(" \"'“”")
     if not raw:
         return ""
-    match = re.match(r"^.*?[.!?。](?=\s|$)", raw)
-    sentence = match.group(0).strip() if match else raw
-    sentence = re.split(r"[.!?。]", sentence, maxsplit=1)[0].strip()
+    match = re.match(r"^([^.]+)[.]", raw)
+    sentence = match.group(1).strip() if match else re.split(r"[!?。]", raw, maxsplit=1)[0].strip()
     sentence = re.sub(r"\s+", " ", sentence).strip(" \"'“”")
-    if not sentence or not re.fullmatch(r"[^.!?。\n]+", sentence):
+    if not sentence or not re.fullmatch(r"[^.!?\n。]+", sentence):
         return ""
-    return sentence + "."
+    sentence += "."
+    return sentence if is_single_summary_sentence(sentence) else ""
 
 
 def force_single_summary(text):
@@ -329,9 +369,8 @@ def force_single_summary(text):
     sentence = to_single_sentence(payload.get("summary") or payload.get("gist") or "")
     if not sentence:
         sentence = to_single_sentence(payload.get("gist") or "")
-    if sentence:
-        payload["summary"] = sentence
-        payload["gist"] = sentence
+    payload["summary"] = sentence
+    payload["gist"] = sentence
     if isinstance(payload.get("main_idea_en"), str):
         english = to_single_sentence(payload.get("main_idea_en"))
         if english:

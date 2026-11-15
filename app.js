@@ -57,8 +57,8 @@
         loading: "중심 생각과 근거를 추리고 있습니다.",
         instruction: [
           "영어 지문 전체를 핵심 요약으로 압축하세요. 문장을 하나씩 나열하지 말고, 전체의 주제와 중심 주장을 하나의 응축된 문장으로 추상화합니다.",
-          "summary와 gist는 마침표(.)로 끝나는 단 하나의 완결된 한국어 문장입니다. 두 값은 같은 문장입니다.",
-          "두 번째 문장, 줄바꿈, 불릿, 번호 목록은 넣지 않습니다. summary 안에는 마침표가 맨 끝에 하나만 있습니다.",
+          "생성되는 핵심 요약(Core Summary) 데이터는 다중 문장(Multi-sentence)이나 불릿 포인트 형태를 엄격히 금지하며, 반드시 하나의 완결된 단문(Single Sentence ending with a period '.')으로만 구성되어야 합니다.",
+          "summary와 gist는 그 단문과 같은 값입니다. 두 번째 문장, 줄바꿈, 불릿, 번호 목록은 넣지 않습니다. summary 안에는 마침표가 맨 끝에 하나만 있습니다.",
           "JSON 형식:",
           '{"transcript":"","title":"짧은 한국어 제목","gist":"지문 전체의 주제와 중심 주장을 담은 한 문장.","summary":"지문 전체의 주제와 중심 주장을 담은 한 문장.","points":[{"en":"지문 속 짧은 영어 근거","ko":"그 근거의 의미"}],"main_idea_en":"The passage develops one central claim."}',
           "points는 3개로 합니다. main_idea_en은 원문을 복사하지 않은 영어 한 문장입니다."
@@ -122,8 +122,8 @@
     var SUMMARY_SYSTEM_PROMPT = [
       "당신은 영어 지문 전체를 한국어 한 문장으로 압축하는 핵심 요약 엔진입니다.",
       "개별 문장을 순서대로 옮기거나 나열하지 마십시오. 지문 전체의 주제와 중심 주장만 내부적으로 파악한 뒤, 그 둘을 하나의 응축된 문장으로 추상화하십시오.",
-      "summary와 gist는 마침표(.)로 끝나는 단 하나의 완결된 한국어 문장이어야 합니다. 두 필드의 문장은 같아야 합니다.",
-      "두 번째 문장, 줄바꿈, 불릿, 번호 목록은 금지합니다.",
+      "생성되는 핵심 요약(Core Summary) 데이터는 다중 문장(Multi-sentence)이나 불릿 포인트 형태를 엄격히 금지하며, 반드시 하나의 완결된 단문(Single Sentence ending with a period '.')으로만 구성되어야 합니다.",
+      "summary와 gist는 그 단문과 같은 값이어야 합니다.",
       "JSON 객체만 반환하고, summary 값 안에는 마침표가 맨 끝에 하나만 있어야 합니다."
     ].join(" ");
 
@@ -2458,28 +2458,31 @@
       }).join("") + "</div>";
     }
 
+    function isSingleSummarySentence(text) {
+      return /^[^.!?\n。]+[.]$/.test(String(text || "").trim());
+    }
+
     function toSingleSentence(text) {
       var raw = String(text || "").replace(/```+/g, " ");
-      var lines = raw.split(/[\r\n]+/).map(function (line) {
+      raw = raw.split(/[\r\n]+/).map(function (line) {
         return line.replace(/^\s*(?:[-*•∙·]|[0-9]+[.)]|[①-⑩])\s*/, "").trim();
-      }).filter(Boolean);
-      raw = (lines[0] || "").replace(/\s+/g, " ").trim();
+      }).filter(Boolean).join(" ");
+      raw = raw.replace(/\s+/g, " ").trim().replace(/^["'“”]+|["'“”]+$/g, "");
       if (!raw) return "";
-      var matched = raw.match(/^.*?[.!?。](?=\s|$)/);
-      var sentence = matched ? matched[0].trim() : raw;
-      sentence = sentence.split(/[.!?。]/)[0].replace(/\s+/g, " ").trim();
-      if (!sentence || !/^[^.!?。\n]+$/.test(sentence)) return "";
-      return sentence + ".";
+      var matched = raw.match(/^([^.]+)[.]/);
+      var sentence = matched ? matched[1] : raw.split(/[!?。]/)[0];
+      sentence = String(sentence || "").replace(/\s+/g, " ").trim().replace(/^["'“”]+|["'“”]+$/g, "");
+      if (!sentence || !/^[^.!?\n。]+$/.test(sentence)) return "";
+      sentence += ".";
+      return isSingleSummarySentence(sentence) ? sentence : "";
     }
 
     function normalizeSummaryPayload(data) {
       var next = data && typeof data === "object" ? data : {};
       var sentence = toSingleSentence(next.summary || next.gist || "");
       if (!sentence) sentence = toSingleSentence(next.gist || "");
-      if (sentence) {
-        next.summary = sentence;
-        next.gist = sentence;
-      }
+      next.summary = sentence;
+      next.gist = sentence;
       if (typeof next.main_idea_en === "string") {
         var english = toSingleSentence(next.main_idea_en);
         if (english) next.main_idea_en = english;
@@ -2498,9 +2501,9 @@
           + "<div><p class=\"passage-face text-[15px] leading-7\">" + textBlock(point.en) + "</p>"
           + '<p class="note">' + textBlock(point.ko) + "</p></div></li>";
       }).join("");
-      var core = data.summary || data.gist || data.title || "요약";
+      var core = toSingleSentence(data.summary || data.gist || data.title || "") || "요약";
       return ''
-        + '<p class="serif gist">' + textBlock(core) + "</p>"
+        + '<p class="core-summary-text">' + textBlock(core) + "</p>"
         + (pointsHtml ? '<ol class="mt-6 space-y-4">' + pointsHtml + "</ol>" : "")
         + (data.main_idea_en
           ? '<blockquote class="pull passage-face">' + textBlock(data.main_idea_en) + "</blockquote>"
