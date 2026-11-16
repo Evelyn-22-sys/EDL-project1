@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Folio 로컬 서버. .env의 GEMINI_API_KEY로 Gemini를 호출하고 정적 파일을 제공합니다."""
 
+import argparse
 import json
 import os
 import re
 import ssl
 import threading
 import time
+import traceback
 import urllib.error
+import urllib.parse
 import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -16,13 +19,60 @@ ROOT = Path(__file__).resolve().parent
 ENV_PATH = ROOT / ".env"
 DEFAULT_MODEL = "gemini-3.8-flash"
 MODEL_RE = re.compile(r"^gemini-[A-Za-z0-9._-]{1,80}$")
+MODEL_ALIASES = {
+    "gemini-1.5-flash": "gemini-3.8-flash",
+    "gemini-2.0-flash": "gemini-3.8-flash",
+    "gemini-2.5-flash": "gemini-3.8-flash",
+}
+FALLBACK_MODELS = ("gemini-3.8-flash", "gemini-3.5-flash")
+HEALTHCHECK_SAMPLE_SENTENCE = (
+    "The economic benefit of culturtainment makes it attractive to politicians and policy makers alike."
+)
+HEALTHCHECK_SAMPLE_CHUNKS = [
+    "The economic benefit",
+    "of culturtainment",
+    "makes it attractive",
+    "to politicians",
+    "and policy makers alike.",
+]
 MAX_BODY = 12 * 1024 * 1024
-SYSTEM_INSTRUCTION = """당신은 전문 직독직해 번역기입니다.
-1. 입력된 전체 영어 문장을 먼저 자연스러운 한국어 직독직해 문장으로 온전하게 통번역하십시오.
-2. 그 후, 새롭게 분할된 영어 청크 배열(engChunks)의 개수와 구조에 정확히 1:1로 대응하도록 한국어 청크 배열(korChunks)을 나누어 반환하십시오.
-3. it, of 같은 단어 조각만 보고 기계적으로 번역(그것, 의 등)하는 것을 절대 금지하며, 문장 전체 문맥에 맞는 의미 단위 직독직해 결과를 각 청크에 배치하십시오.
-슬래시(/)가 들어 있는 문장 전체를 한 번에 읽고, 조각을 따로 번역하지 마십시오.
-응답은 {"sentences":[{"engChunks":["..."],"korChunks":["..."]}]} JSON만 반환합니다. korChunks 길이는 engChunks 길이와 같고, 순서를 바꾸지 않습니다."""
+SYSTEM_INSTRUCTION = """당신은 영어 지문의 문맥과 구문 구조를 파악하여 자연스러운 직독직해(Chunk-based Direct Reading)를 생성하는 전문 번역 엔진입니다.
+청크 단위로 쪼개서 개별 단어를 기계적으로 번역하지 말고, 반드시 아래 2단계 파이프라인(전체 문장 통번역 선행 -> 의미 단위 청크 매칭 및 어순 재배열)을 엄격히 수행하십시오.
+
+[1단계: 전체 문장 통번역 선행 (Pre-execution of Full Sentence Translation)]
+- 슬래시(/)로 나뉜 청크를 개별적으로 번역하기 전에, 반드시 지문 문장 전체(Full Sentence)의 문맥과 5형식/수식어구 구조를 파악하여 자연스럽고 완결된 한국어 통번역(`fullKor`)을 먼저 생성하십시오.
+
+[2단계: 의미 단위 청크 매칭 및 어순 재배열 (Semantic Chunk Alignment)]
+- 1단계에서 완성된 `fullKor`(전체 통번역 결과물)를 바탕으로, 슬래시(/)로 분할된 영어 의미 단위 청크(`engChunks`)의 개수와 구조에 정확히 1:1로 대응하는 한국어 의미 조각 배열(`korChunks`)을 생성하십시오.
+- 한국어 어순(주어-목적어-보어-동사 구조, 전치사구 수식 등)과 의미 호흡에 맞게 의미 부하를 자연스럽게 나누어 배분하되, 절대 기계적인 단어별 직역(word-by-word mapping)이나 무작위 어절 쪼개기를 하지 마십시오.
+- 특히 `it`, `of`, `and`, `to` 같은 대명사·전치사·접속사를 문맥 없이 독립시켜 `"그것"`, `"의"`, `"&"`, `"를"`, `"만든다"`처럼 파편화된 토큰이나 기호로 반환하는 것을 엄격히 금지합니다.
+- 각 `korChunks` 원소는 반드시 독립적으로 읽어도 의미가 통하는 자연스러운 한국어 구(Phrase)/어절 단위여야 하며, 조사 한 글자(`를`, `의`, `외`, `에` 등)나 특수기호(`&`, `/`)만 단독 청크로 남기지 마십시오.
+
+[3단계: 응답 데이터 구조 (JSON Schema)]
+- 모든 문장에서 `len(engChunks) == len(korChunks)`를 엄격히 만족해야 하며, 입력된 `engChunks`의 순서나 개수를 임의로 변경하지 마십시오.
+- 예시:
+  입력 청크: ["The economic benefit", "of culturtainment", "makes it attractive", "to politicians", "and policy makers alike."]
+  출력 JSON:
+  {"sentences":[{"fullKor":"컬처테인먼트의 경제적 이득은 정치인들과 정책 입안자들 모두에게 그것을 매력적으로 만든다.","engChunks":["The economic benefit","of culturtainment","makes it attractive","to politicians","and policy makers alike."],"korChunks":["경제적 이득은","컬처테인먼트의","그것을 매력적으로 만든다","정치인들에게","그리고 정책 입안자들 모두에게."]}]}"""
+
+TRANSLATE_RESPONSE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "sentences": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "fullKor": {"type": "string"},
+                    "engChunks": {"type": "array", "items": {"type": "string"}},
+                    "korChunks": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["fullKor", "engChunks", "korChunks"],
+            },
+        }
+    },
+    "required": ["sentences"],
+}
 
 SUMMARY_SYSTEM_INSTRUCTION = """당신은 영어 지문 전체를 한국어 한 문장으로 압축하는 핵심 요약 엔진입니다.
 개별 문장을 순서대로 옮기거나 나열하지 마십시오. 지문 전체의 주제와 중심 주장만 내부적으로 파악한 뒤, 그 둘을 하나의 응축된 문장으로 추상화하십시오.
@@ -54,6 +104,256 @@ def gemini_key():
     if file_key:
         return file_key
     return os.environ.get("GEMINI_API_KEY", "").strip()
+
+
+def mask_api_key(key):
+    raw = str(key or "").strip()
+    if not raw:
+        return "(미설정)"
+    if len(raw) <= 10:
+        return raw[:2] + "***"
+    return f"{raw[:6]}...{raw[-4:]} (len={len(raw)})"
+
+
+def resolve_gemini_model(raw_model=None):
+    env_model = read_env_value("GEMINI_MODEL") or os.environ.get("GEMINI_MODEL", "").strip()
+    candidate = str(raw_model or env_model or DEFAULT_MODEL).strip()
+    if candidate in MODEL_ALIASES:
+        mapped = MODEL_ALIASES[candidate]
+        print(f"[Model Routing] 비표준 모델명 '{candidate}' -> '{mapped}' 자동 매핑", flush=True)
+        return mapped
+    if not MODEL_RE.match(candidate):
+        return DEFAULT_MODEL
+    return candidate
+
+
+def validate_env_and_key():
+    file_exists = ENV_PATH.is_file()
+    file_key = read_env_value("GEMINI_API_KEY")
+    env_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    active_key = file_key or env_key
+    source = ".env 파일" if file_key else ("환경변수(OS)" if env_key else "없음")
+    looks_valid_format = bool(re.match(r"^(AIza[0-9A-Za-z_-]{30,}|AQ\.[0-9A-Za-z._-]{25,})$", active_key))
+    warning = ""
+    if not active_key:
+        warning = "GEMINI_API_KEY가 비어 있습니다."
+    elif not looks_valid_format:
+        warning = (
+            f"키 접두사({active_key[:4]!r})가 표준 Google AI Studio API 키 형식(AIza... 또는 AQ....)과 다릅니다. "
+            "인증 실패(400/401/403) 가능성을 확인하세요."
+        )
+    info = {
+        "envFilePath": str(ENV_PATH),
+        "envFileExists": file_exists,
+        "keyLoaded": bool(active_key),
+        "keySource": source,
+        "maskedKey": mask_api_key(active_key),
+        "looksValidKeyFormat": looks_valid_format,
+        "configuredModel": resolve_gemini_model(),
+        "warning": warning,
+    }
+    print(
+        f"[API Key Check] source={source} | env_exists={file_exists} | "
+        f"key={info['maskedKey']} | model={info['configuredModel']}",
+        flush=True,
+    )
+    if warning:
+        print(f"[API Key Warning] {warning}", flush=True)
+    return info
+
+
+def ping_gemini_api(model=None):
+    key_info = validate_env_and_key()
+    key = gemini_key()
+    target_model = resolve_gemini_model(model)
+    if not key:
+        return {
+            "ok": False,
+            "status": 503,
+            "latencyMs": 0.0,
+            "model": target_model,
+            "keyInfo": key_info,
+            "error": "GEMINI_API_KEY가 설정되지 않았습니다.",
+        }
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{target_model}"
+    req = urllib.request.Request(
+        url,
+        headers={
+            "x-goog-api-key": key,
+            "Cache-Control": "no-store",
+        },
+        method="GET",
+    )
+    started = time.perf_counter()
+    try:
+        with urllib.request.urlopen(req, timeout=15, context=url_context()) as response:
+            raw_body = response.read().decode("utf-8", "replace")
+            latency_ms = round((time.perf_counter() - started) * 1000, 2)
+            status = getattr(response, "status", 200) or 200
+            print(
+                f"[Gemini Ping] HTTP {status} OK | latency={latency_ms}ms | model={target_model}",
+                flush=True,
+            )
+            parsed = json.loads(raw_body) if raw_body.strip() else {}
+            return {
+                "ok": True,
+                "status": status,
+                "latencyMs": latency_ms,
+                "model": target_model,
+                "modelDisplayName": parsed.get("displayName", ""),
+                "keyInfo": key_info,
+            }
+    except urllib.error.HTTPError as error:
+        latency_ms = round((time.perf_counter() - started) * 1000, 2)
+        raw_err = error.read().decode("utf-8", "replace")
+        print(
+            f"[Gemini Ping Error] HTTP {error.code} | latency={latency_ms}ms | model={target_model}\n"
+            f"[Raw Error Payload] {raw_err}",
+            flush=True,
+        )
+        print(traceback.format_exc(), flush=True)
+        return {
+            "ok": False,
+            "status": error.code,
+            "latencyMs": latency_ms,
+            "model": target_model,
+            "keyInfo": key_info,
+            "error": public_error(raw_err),
+            "rawError": raw_err,
+        }
+    except Exception as error:
+        latency_ms = round((time.perf_counter() - started) * 1000, 2)
+        print(f"[Gemini Ping Exception] latency={latency_ms}ms | error={error}", flush=True)
+        print(traceback.format_exc(), flush=True)
+        return {
+            "ok": False,
+            "status": 502,
+            "latencyMs": latency_ms,
+            "model": target_model,
+            "keyInfo": key_info,
+            "error": str(error),
+        }
+
+
+def run_test_inference(sample_sentence=None, model=None):
+    sentence = str(sample_sentence or HEALTHCHECK_SAMPLE_SENTENCE).strip()
+    chunks = HEALTHCHECK_SAMPLE_CHUNKS if sentence == HEALTHCHECK_SAMPLE_SENTENCE else [sentence]
+    target_model = resolve_gemini_model(model)
+    key = gemini_key()
+    ping_result = ping_gemini_api(target_model)
+    if not key:
+        return {
+            "ok": False,
+            "status": 503,
+            "model": target_model,
+            "ping": ping_result,
+            "error": "GEMINI_API_KEY가 비어 있습니다.",
+        }
+    user_prompt = (
+        "다음 영어 문장을 직독직해 JSON으로 변환하세요.\n"
+        f"1번 문장 (총 {len(chunks)}개 청크): {json.dumps(chunks, ensure_ascii=False)}\n\n"
+        f'지문:\n"""\n{" / ".join(chunks)}\n"""'
+    )
+    body = {
+        "systemInstruction": {"parts": [{"text": SYSTEM_INSTRUCTION}]},
+        "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+        "generationConfig": {
+            "temperature": 0.2,
+            "responseMimeType": "application/json",
+            "responseSchema": TRANSLATE_RESPONSE_SCHEMA,
+        },
+    }
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{target_model}:generateContent"
+
+    def make_request():
+        return urllib.request.Request(
+            url,
+            data=json.dumps(body).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": key,
+                "Cache-Control": "no-store",
+            },
+            method="POST",
+        )
+
+    print(
+        f"\n========== [Gemini Test Inference 시작] ==========\n"
+        f"- Model: {target_model}\n"
+        f"- Endpoint: {url}\n"
+        f"- Sample Sentence: {sentence}\n"
+        f"- Chunks ({len(chunks)}): {chunks}",
+        flush=True,
+    )
+    started = time.perf_counter()
+    try:
+        data = call_gemini_with_backoff(make_request)
+        latency_ms = round((time.perf_counter() - started) * 1000, 2)
+        raw_json_str = json.dumps(data, ensure_ascii=False)
+        print(
+            f"[Gemini Test Inference Response] HTTP 200 OK | latency={latency_ms}ms\n"
+            f"[Raw JSON Response]\n{raw_json_str}",
+            flush=True,
+        )
+        text, tokens = read_gemini_payload(data)
+        normalized_text = prepare_model_text(text, "translate")
+        schema_valid = response_is_complete(normalized_text, "translate")
+        parsed_model_output = None
+        try:
+            parsed_model_output = json.loads(normalized_text)
+        except json.JSONDecodeError:
+            parsed_model_output = normalized_text
+        print(
+            f"[Gemini Test Inference Validation] schema_valid={schema_valid} | tokens={tokens}\n"
+            f"[Normalized Output] {normalized_text}\n"
+            f"==================================================\n",
+            flush=True,
+        )
+        return {
+            "ok": schema_valid,
+            "status": 200,
+            "latencyMs": latency_ms,
+            "model": target_model,
+            "tokens": tokens,
+            "schemaValid": schema_valid,
+            "sampleSentence": sentence,
+            "sampleChunks": chunks,
+            "ping": ping_result,
+            "modelOutput": parsed_model_output,
+            "rawResponse": data,
+        }
+    except GeminiRequestError as error:
+        latency_ms = round((time.perf_counter() - started) * 1000, 2)
+        print(
+            f"[Gemini Test Inference Failed] HTTP {error.status} | latency={latency_ms}ms | detail={error.detail}\n"
+            f"==================================================\n",
+            flush=True,
+        )
+        return {
+            "ok": False,
+            "status": error.status,
+            "latencyMs": latency_ms,
+            "model": target_model,
+            "sampleSentence": sentence,
+            "sampleChunks": chunks,
+            "ping": ping_result,
+            "error": error.detail,
+            "rawError": getattr(error, "raw_body", ""),
+        }
+    except Exception as error:
+        latency_ms = round((time.perf_counter() - started) * 1000, 2)
+        print(f"[Gemini Test Inference Exception] latency={latency_ms}ms | error={error}", flush=True)
+        print(traceback.format_exc(), flush=True)
+        return {
+            "ok": False,
+            "status": 502,
+            "latencyMs": latency_ms,
+            "model": target_model,
+            "sampleSentence": sentence,
+            "sampleChunks": chunks,
+            "ping": ping_result,
+            "error": str(error),
+        }
 
 
 def url_context():
@@ -118,9 +418,23 @@ class FolioHandler(SimpleHTTPRequestHandler):
         if self._blocked():
             self.send_error(404)
             return
-        if self.path.split("?", 1)[0] == "/api/gemini/status":
+        parsed_url = urllib.parse.urlsplit(self.path)
+        route = parsed_url.path
+        query = urllib.parse.parse_qs(parsed_url.query)
+        if route == "/api/gemini/status":
             key = gemini_key()
-            self._json(200, {"configured": bool(key), "model": DEFAULT_MODEL})
+            self._json(200, {"configured": bool(key), "model": resolve_gemini_model()})
+            return
+        if route in ("/api/gemini/health", "/api/health"):
+            model_param = (query.get("model") or [None])[0]
+            sentence_param = (query.get("sentence") or [None])[0]
+            ping_only = (query.get("ping") or ["0"])[0] in ("1", "true", "yes")
+            if ping_only:
+                report = ping_gemini_api(model=model_param)
+            else:
+                report = run_test_inference(sample_sentence=sentence_param, model=model_param)
+            http_status = 200 if report.get("ok") else (report.get("status") or 502)
+            self._json(http_status, report)
             return
         super().do_GET()
 
@@ -145,9 +459,7 @@ class FolioHandler(SimpleHTTPRequestHandler):
         if not isinstance(payload, dict):
             self._json(400, {"error": "요청 JSON을 읽지 못했습니다."})
             return
-        model = str(payload.get("model") or DEFAULT_MODEL).strip()
-        if not MODEL_RE.match(model):
-            model = DEFAULT_MODEL
+        model = resolve_gemini_model(payload.get("model"))
         try:
             temperature = float(payload.get("temperature", 0.2))
         except (TypeError, ValueError):
@@ -167,23 +479,25 @@ class FolioHandler(SimpleHTTPRequestHandler):
         print("Gemini 문장 단위 요청 1회", len(user_text), flush=True)
         generation = {"temperature": temperature, "responseMimeType": "application/json"}
         schema = payload.get("schema")
-        if isinstance(schema, dict):
-            generation["responseSchema"] = schema
         system_text = str(payload.get("system") or "")
         summary_request = "핵심 요약" in user_text or "단일 문장" in user_text
+        translate_request = not summary_request and (
+            isinstance(schema, dict) or "직독직해" in user_text or "engChunks" in user_text
+        )
         if summary_request:
             system_text = SUMMARY_SYSTEM_INSTRUCTION
-        elif isinstance(schema, dict) or "직독직해" in user_text or "engChunks" in user_text:
+        elif translate_request:
             system_text = SYSTEM_INSTRUCTION
+            schema = TRANSLATE_RESPONSE_SCHEMA
+        if isinstance(schema, dict):
+            generation["responseSchema"] = schema
         body = {
             "systemInstruction": {"parts": [{"text": system_text}]},
             "contents": [{"role": "user", "parts": parts}],
             "generationConfig": generation
         }
         url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent"
-        kind = "summary" if summary_request else "translate" if (
-            isinstance(schema, dict) or "직독직해" in user_text or "engChunks" in user_text
-        ) else "other"
+        kind = "summary" if summary_request else "translate" if translate_request else "other"
 
         def make_request():
             return urllib.request.Request(
@@ -213,10 +527,11 @@ _next_gemini_at = 0.0
 
 
 class GeminiRequestError(Exception):
-    def __init__(self, status, detail):
+    def __init__(self, status, detail, raw_body=""):
         super().__init__(detail)
         self.status = status
         self.detail = detail
+        self.raw_body = raw_body
 
 
 def pace_gemini_requests():
@@ -233,17 +548,53 @@ def pace_gemini_requests():
 def call_gemini_with_backoff(make_request):
     for attempt in range(4):
         pace_gemini_requests()
+        req = make_request()
+        req_url = getattr(req, "full_url", "")
+        started = time.perf_counter()
         try:
-            with urllib.request.urlopen(make_request(), timeout=110, context=url_context()) as response:
-                return json.loads(response.read().decode("utf-8"))
+            with urllib.request.urlopen(req, timeout=110, context=url_context()) as response:
+                raw_text = response.read().decode("utf-8", "replace")
+                latency_ms = round((time.perf_counter() - started) * 1000, 2)
+                status_code = getattr(response, "status", 200) or 200
+                print(
+                    f"[Gemini API HTTP {status_code} OK] latency={latency_ms}ms | url={req_url}\n"
+                    f"[Gemini Raw JSON Payload] {raw_text}",
+                    flush=True,
+                )
+                return json.loads(raw_text)
         except urllib.error.HTTPError as error:
-            detail = public_error(error.read().decode("utf-8", "replace"))
+            latency_ms = round((time.perf_counter() - started) * 1000, 2)
+            raw_err = error.read().decode("utf-8", "replace")
+            detail = public_error(raw_err)
+            print(
+                f"[Gemini API HTTPError] status={error.code} | latency={latency_ms}ms | "
+                f"attempt={attempt + 1}/4 | url={req_url}\n"
+                f"[Gemini Raw Error Payload] {raw_err}",
+                flush=True,
+            )
+            if error.code in (400, 401, 403, 404, 429, 503):
+                print(
+                    f"[Gemini Stack Trace (HTTP {error.code})]\n{traceback.format_exc()}",
+                    flush=True,
+                )
             if error.code in RATE_LIMIT_STATUSES and attempt < 3:
                 wait = RATE_LIMIT_DELAYS[attempt]
-                print("Gemini 일시 오류", error.code, "재시도", attempt + 1, "대기", wait, flush=True)
+                print("Gemini 일시 오류(Rate Limit/Overload)", error.code, "재시도", attempt + 1, "대기", wait, "초", flush=True)
                 time.sleep(wait)
                 continue
-            raise GeminiRequestError(error.code, detail or ("API 오류 (" + str(error.code) + ")")) from error
+            raise GeminiRequestError(
+                error.code,
+                detail or ("API 오류 (" + str(error.code) + ")"),
+                raw_body=raw_err,
+            ) from error
+        except Exception as error:
+            latency_ms = round((time.perf_counter() - started) * 1000, 2)
+            print(
+                f"[Gemini API Network/Unexpected Error] latency={latency_ms}ms | attempt={attempt + 1}/4 | error={error}\n"
+                f"{traceback.format_exc()}",
+                flush=True,
+            )
+            raise
 
 
 def read_gemini_payload(data):
@@ -256,6 +607,36 @@ def read_gemini_payload(data):
     if not str(text or "").strip():
         raise ValueError("empty")
     return text, tokens
+
+
+def is_valid_kor_chunk(text):
+    clean = str(text or "").strip()
+    if not clean or clean in ("undefined", "null", "번역 대기 중"):
+        return False
+    if not re.search(r"[가-힣]", clean):
+        return False
+    if "&" in clean or re.search(r"(?:^|\s)[/|\\]+(?:\s|$)", clean) or re.fullmatch(r"[\W_]+", clean):
+        return False
+    stripped = re.sub(r"[.,!?;:\"'“”‘’()\[\]\s]+", "", clean)
+    if len(stripped) <= 1 and stripped in ("을", "를", "이", "가", "은", "는", "의", "에", "로", "와", "과", "도", "만", "외", "그"):
+        return False
+    if stripped in ("그것", "그것을", "그것은", "그것이", "만든다", "한다", "이다", "있다", "없다"):
+        return False
+    return True
+
+
+def assert_chunk_schema_consistency(eng, kor, full_kor=""):
+    if not isinstance(eng, list) or not isinstance(kor, list):
+        raise AssertionError("engChunks/korChunks must be arrays")
+    if not eng or len(eng) != len(kor):
+        raise AssertionError(f"Chunk length mismatch: engChunks={len(eng)}, korChunks={len(kor)}")
+    if full_kor and (not re.search(r"[가-힣]", str(full_kor)) or "&" in str(full_kor)):
+        raise AssertionError(f"Invalid fullKor pre-translation: {full_kor!r}")
+    for idx, (e_part, k_part) in enumerate(zip(eng, kor)):
+        if not str(e_part or "").strip():
+            raise AssertionError(f"Empty engChunk at index {idx}")
+        if not is_valid_kor_chunk(k_part):
+            raise AssertionError(f"Invalid korChunk at index {idx}: {k_part!r}")
 
 
 def response_is_complete(text, kind):
@@ -281,13 +662,11 @@ def response_is_complete(text, kind):
             return False
         eng = item.get("engChunks")
         kor = item.get("korChunks")
-        if not isinstance(eng, list) or not isinstance(kor, list):
-            return False
-        if not eng or len(eng) != len(kor):
-            return False
-        if any(not str(part or "").strip() for part in eng):
-            return False
-        if any(not str(part or "").strip() for part in kor):
+        full_kor = str(item.get("fullKor") or "").strip()
+        try:
+            assert_chunk_schema_consistency(eng, kor, full_kor)
+        except AssertionError as err:
+            print("스키마 정합성 검증 실패:", err, flush=True)
             return False
     return True
 
@@ -414,13 +793,12 @@ def validate_chunk_pairs(text):
             kor = string_list(item.get("literal_chunks"))
         if not eng:
             continue
+        full_kor = str(item.get("fullKor") or item.get("full_kor") or item.get("translation") or "").strip()
         if len(kor) != len(eng):
-            print("청크 길이 불일치", len(eng), len(kor), flush=True)
-            if len(kor) > len(eng):
-                kor = kor[:len(eng)]
-            else:
-                kor = kor + [""] * (len(eng) - len(kor))
+            print("청크 길이 불일치 (Length Assertion Failed):", len(eng), len(kor), flush=True)
         row = {"engChunks": eng, "korChunks": kor}
+        if full_kor:
+            row["fullKor"] = full_kor
         original = str(item.get("original") or "").strip()
         if original:
             row["original"] = original
@@ -435,10 +813,29 @@ def validate_chunk_pairs(text):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Folio 로컬 서버 및 Gemini API 헬스체크 도구")
+    parser.add_argument("--ping", action="store_true", help=".env 키 로드 상태 및 Gemini 모델 엔드포인트 Ping 검증만 수행")
+    parser.add_argument("--healthcheck", action="store_true", help="더미 샘플 문장으로 실제 Gemini API 추론 및 스키마 검증 수행")
+    parser.add_argument("--model", type=str, default=None, help="테스트에 사용할 Gemini 모델 이름 (기본값: gemini-2.5-flash)")
+    parser.add_argument("--sentence", type=str, default=None, help="테스트 추론에 사용할 영어 문장")
+    args = parser.parse_args()
+
+    validate_env_and_key()
+
+    if args.ping:
+        result = ping_gemini_api(model=args.model)
+        print(json.dumps(result, ensure_ascii=False, indent=2), flush=True)
+        raise SystemExit(0 if result.get("ok") else 1)
+
+    if args.healthcheck:
+        result = run_test_inference(sample_sentence=args.sentence, model=args.model)
+        print(json.dumps(result, ensure_ascii=False, indent=2), flush=True)
+        raise SystemExit(0 if result.get("ok") else 1)
+
     port = int(os.environ.get("PORT", "8000"))
     ThreadingHTTPServer.allow_reuse_address = True
     server = ThreadingHTTPServer(("127.0.0.1", port), FolioHandler)
-    print("Folio http://127.0.0.1:" + str(port), flush=True)
+    print(f"Folio http://127.0.0.1:{port} (Health-check: http://127.0.0.1:{port}/api/gemini/health)", flush=True)
     server.serve_forever()
 
 
