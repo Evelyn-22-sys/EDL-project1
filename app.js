@@ -42,17 +42,18 @@ var TASKS = {
     loading: "문장마다 직독직해를 나누고 있습니다.",
     instruction: [
       "영어 지문을 직독직해 JSON으로만 답하세요. 슬래시(/)가 포함된 문장 전체를 한 번에 통번역한 뒤, 그 결과를 청크로 나눕니다.",
+      "단순 직역을 배제하고, 해당 지문의 학술적/전문적 맥락(Academic/Contextual Context)을 완벽히 반영하여 각 청크의 수식 관계와 논리적 디테일을 살린 고급 한국어 번역을 수행할 것.",
       "반드시 문장 전체의 자연스러운 한국어 통번역(Full Sentence Translation)을 먼저 수행한 뒤, 슬래시(/)로 분할된 영어 의미 단위 청크(Chunks)의 순서와 개수에 정확히 1:1 대응하도록 한국어 번역 조각들을 배분하여 배열(Array) 형태로 반환할 것. 절대 단어 단위의 직역이나 무작위 토큰 분할을 하지 말 것.",
       "1. 입력된 각 문장의 fullKor(자연스러운 한국어 문장 전체 통번역)를 먼저 완성하십시오.",
-      "2. 그 후, 입력에 주어진 영어 청크 배열(engChunks)의 순서와 개수에 정확히 1:1로 대응하도록 fullKor의 의미 조각들을 korChunks 배열에 배분하십시오.",
-      "3. it, of, and, to 같은 기능어나 대명사를 문맥 없이 기계적으로 직역('그것', '의', '&', '를' 등)하거나 쪼개는 것을 엄격히 금지합니다.",
+      "2. A potential increase / in inbound visitor numbers / coupled with...와 같이 명사를 수식하는 전치사구 및 분사구문 구조에서, 수식받는 피수식어와의 연결성이 끊기지 않고 자연스러운 한국어 어순의 밀도 있는 표현으로 매핑되도록 engChunks와 korChunks 간의 의미 밀도(Semantic Density)를 최적화하십시오.",
+      "3. it, of, and, to, inbound 같은 어휘를 문맥 없이 기계적으로 치환('그것', '의', '&', '를', '안에' 등)하거나 쪼개는 것을 엄격히 금지합니다.",
       "4. 각 korChunks 원소는 반드시 자연스러운 한국어 어절/구 단위로 구성되어야 하며, '&' 같은 기호나 조사 한 글자('를', '의', '외' 등)만 단독 청크로 남기지 마십시오.",
       "규칙 1 문장 분할: 마침표, 물음표, 느낌표에서만 문장을 나눕니다. 큰따옴표 안의 온점은 문장을 나누지 않습니다. Mr. Mrs. Ms. Dr. Prof.와 U.S. 같은 약어의 온점도 문장을 나누지 않습니다. 인용문 뒤의 she said, I said 같은 화자 태그는 그 태그 끝의 온점까지 같은 문장으로 둡니다.",
       "규칙 2: engChunks는 입력 문장에 이미 들어 있는 슬래시 사이의 영어 원문입니다. 슬래시 위치나 청크 개수를 절대 바꾸지 않습니다.",
       "영어 철자를 한글 발음으로 옮기지 않습니다. 인용 속 인사와 호칭도 그 뜻으로 옮기고, AJ처럼 대문자만 있는 이니셜은 라틴 글자로 남깁니다.",
       "JSON 원소에는 슬래시와 // 를 넣지 않습니다.",
-      "JSON 형식:",
-      '{"sentences":[{"fullKor":"컬처테인먼트의 경제적 이득은 그것이 정치인과 정책 입안자 모두에게 매력적으로 보이게 한다.","engChunks":["The economic benefit","of culturtainment","makes it attractive","to politicians","and policy makers alike."],"korChunks":["경제적 이득은","컬처테인먼트의","그것을 매력적으로 보이게 한다","정치인들과","그리고 정책 입안자 모두에게."]}]}'
+      "JSON 형식 및 Few-shot 예시:",
+      '{"sentences":[{"fullKor":"컬처테인먼트의 경제적 이득은 정치인들과 정책 입안자들 모두에게 그것을 매력적인 요소로 만든다.","engChunks":["The economic benefit","of culturtainment","makes it attractive","to politicians","and policy makers alike."],"korChunks":["경제적 이득은","컬처테인먼트가 창출하는","그것을 매력적인 요소로 만든다","정치인들에게","그리고 정책 입안자들 모두에게도 마찬가지로."]},{"fullKor":"주목도 높은 대형 행사들과 맞물린 해외 유입 방문객 수의 잠재적 증가는 지역 경제를 활성화할 수 있다.","engChunks":["A potential increase","in inbound visitor numbers","coupled with high-profile events","can boost the local economy."],"korChunks":["잠재적인 증가는","해외 유입 방문객 수의","주목도 높은 행사들과 맞물려","지역 경제를 활성화할 수 있다."]}]}'
     ].join("\n")
   },
   summary: {
@@ -116,14 +117,16 @@ var TRANSLATE_SCHEMA = {
 };
 
 var TRANSLATE_SYSTEM_PROMPT = [
-  "당신은 영어 지문의 문맥과 구문 구조를 파악하여 자연스러운 직독직해(Chunk-based Direct Reading)를 생성하는 전문 번역 엔진입니다.",
-  "청크 단위로 쪼개서 개별 단어를 기계적으로 번역하지 말고, 반드시 아래 2단계 파이프라인(전체 문장 통번역 선행 -> 의미 단위 청크 매칭 및 어순 재배열)을 엄격히 수행하십시오.",
-  "[1단계: 전체 문장 통번역 선행 (Pre-execution of Full Sentence Translation)]",
-  "- 슬래시(/)로 나뉜 청크를 개별적으로 번역하기 전에, 반드시 지문 문장 전체(Full Sentence)의 문맥과 5형식/수식어구 구조를 파악하여 자연스럽고 완결된 한국어 통번역(fullKor)을 먼저 생성하십시오.",
-  "[2단계: 의미 단위 청크 매칭 및 어순 재배열 (Semantic Chunk Alignment)]",
-  "- 1단계에서 완성된 fullKor(전체 통번역 결과물)를 바탕으로, 슬래시(/)로 분할된 영어 의미 단위 청크(engChunks)의 개수와 구조에 정확히 1:1로 대응하는 한국어 의미 조각 배열(korChunks)을 생성하십시오.",
-  "- 한국어 어순(주어-목적어-보어-동사 구조, 전치사구 수식 등)과 의미 호흡에 맞게 의미 부하를 자연스럽게 나누어 배분하되, 절대 기계적인 단어별 직역(word-by-word mapping)이나 무작위 어절 쪼개기를 하지 마십시오.",
-  "- 특히 it, of, and, to 같은 대명사·전치사·접속사를 문맥 없이 독립시켜 '그것', '의', '&', '를', '만든다'처럼 파편화된 토큰이나 기호로 반환하는 것을 엄격히 금지합니다.",
+  "당신은 영어 지문의 문맥과 구문 구조를 파악하여 최고 수준의 정밀한 직독직해(Chunk-based Direct Reading)를 생성하는 학술·시사 전문 번역 엔진입니다.",
+  "단순 직역을 배제하고, 해당 지문의 학술적/전문적 맥락(Academic/Contextual Context)을 완벽히 반영하여 각 청크의 수식 관계와 논리적 디테일을 살린 고급 한국어 번역을 수행할 것.",
+  "청크 단위로 쪼개서 개별 단어를 기계적으로 번역하지 말고, 반드시 아래 3단계 파이프라인을 엄격히 수행하십시오.",
+  "[1단계: 전체 문장 통번역 선행 및 고급 문맥 인식 (Pre-translation & Academic Contextualization)]",
+  "- 슬래시(/)로 나뉜 청크를 개별적으로 번역하기 전에, 지문 전체의 학술적·시사적·문학적 어조(Register)와 5형식/복합 수식어구 구조를 파악하여 원어민 수준의 정교하고 자연스러운 한국어 통번역(fullKor)을 먼저 완성하십시오.",
+  "- potential(잠재적인), inbound(해외 유입/방한·방문), high-profile(세간의 이목을 끄는/주목도가 높은), coupled with(~와 맞물려/~와 결합하여), culturtainment(컬처테인먼트) 등 학술·시사 어휘와 복합 수식어의 세부 뉘앙스를 누락 없이 정확히 살리십시오.",
+  "[2단계: 토큰 간 종속성 및 수식어구 정합성 유지 (Dependency & Modifier Alignment)]",
+  "- 1단계에서 완성된 fullKor를 바탕으로, 슬래시(/)로 분할된 영어 의미 단위 청크(engChunks)의 개수와 구조에 정확히 1:1로 대응하는 한국어 의미 조각 배열(korChunks)을 생성하십시오.",
+  "- A potential increase / in inbound visitor numbers / coupled with...와 같이 명사를 수식하는 전치사구 및 분사구문 구조에서, 수식받는 피수식어와의 연결성이 끊기지 않고 자연스러운 한국어 어순의 밀도 있는 표현으로 매핑되도록 engChunks와 korChunks 간의 의미 밀도(Semantic Density)를 최적화하십시오.",
+  "- 절대 기계적인 단어별 직역(word-by-word mapping)이나 어색한 형태소 치환(예: inbound -> '안에', it -> '그것', of -> '의', and -> '&')을 하지 마십시오.",
   "- 각 korChunks 원소는 반드시 독립적으로 읽어도 의미가 통하는 자연스러운 한국어 구(Phrase)/어절 단위여야 하며, 조사 한 글자('를', '의', '외', '에' 등)나 특수기호('&', '/')만 단독 청크로 남기지 마십시오.",
   "[3단계: 응답 데이터 구조 (JSON Schema)]",
   "- 응답은 {\"sentences\":[{\"fullKor\":\"...\",\"engChunks\":[\"...\"],\"korChunks\":[\"...\"]}]} 형식의 JSON만 반환하며, 모든 문장에서 len(engChunks) == len(korChunks)를 엄격히 만족해야 합니다."
@@ -1865,15 +1868,28 @@ function slashSentenceCompute(sentence) {
     breakAt[wordIndexes[wordPos]] = true;
     last = wordPos;
   }
+  var participlePrep = {
+    "coupled with": 1, "combined with": 1, "associated with": 1, "paired with": 1,
+    "equipped with": 1, "compared with": 1, "compared to": 1, "linked to": 1,
+    "related to": 1, "connected to": 1, "accompanied by": 1, "followed by": 1,
+    "driven by": 1, "caused by": 1, "supported by": 1, "backed by": 1,
+    "based on": 1, "rooted in": 1, "grounded in": 1, "resulting in": 1,
+    "stemming from": 1, "derived from": 1, "known as": 1, "referred to": 1
+  };
+  function isParticipleModifierStart(wordPos) {
+    var w1 = (words[wordPos] || "").toLowerCase();
+    var w2 = (words[wordPos + 1] || "").toLowerCase();
+    return Boolean(participlePrep[w1 + " " + w2]);
+  }
   function isFiniteVerb(word, afterHead) {
     var low = String(word || "");
     if (/^(am|is|are|was|were|be|been|being|do|does|did|can|could|will|would|may|might|must|should|shall|have|has|had)$/i.test(low)) return true;
-    if (/^(make|makes|made|help|helps|helped|allow|allows|allowed|offer|offers|offered|provide|provides|provided|create|creates|created|show|shows|showed|bring|brings|brought|lead|leads|led|cause|causes|caused|require|requires|required|include|includes|included|involve|involves|involved|suggest|suggests|suggested|mean|means|meant|seem|seems|seemed|appear|appears|appeared|remain|remains|remained|become|becomes|became|enable|enables|enabled|give|gives|gave|take|takes|took|say|says|said|go|goes|went|come|comes|came|see|sees|saw|know|knows|knew|get|gets|got|want|wants|need|needs|tell|tells|told|think|thinks|thought|find|finds|found|keep|keeps|kept|let|lets|begin|begins|began|leave|leaves|left|use|uses|call|calls|called|work|works|worked|play|plays|played|try|tries|tried|start|starts|started|stop|stops|stopped|turn|turns|turned|run|runs|ran|put|puts|set|sets|ask|asks|asked|figure|figures|figured|read|reads|eat|eats|ate|treat|treats|treated|perform|performs|establish|establishes|notice|notices|enter|enters|gather|gathers|rush|rushes|miss|misses)$/i.test(low)) return true;
-    if (afterHead && /ed$/i.test(low) && low.length > 4 && !/^(unexpected|unopened|repeated|interested|supposed|alleged|complicated|limited|related|dedicated|sophisticated|cultivated)$/i.test(low)) return true;
+    if (/^(make|makes|made|help|helps|helped|allow|allows|allowed|offer|offers|offered|provide|provides|provided|create|creates|created|show|shows|showed|bring|brings|brought|lead|leads|led|cause|causes|caused|require|requires|required|include|includes|included|involve|involves|involved|suggest|suggests|suggested|mean|means|meant|seem|seems|seemed|appear|appears|appeared|remain|remains|remained|become|becomes|became|enable|enables|enabled|give|gives|gave|take|takes|took|say|says|said|go|goes|went|come|comes|came|see|sees|saw|know|knows|knew|get|gets|got|want|wants|need|needs|tell|tells|told|think|thinks|thought|find|finds|found|keep|keeps|kept|let|lets|begin|begins|began|leave|leaves|left|use|uses|call|calls|called|work|works|worked|play|plays|played|try|tries|tried|start|starts|started|stop|stops|stopped|turn|turns|turned|run|runs|ran|put|puts|set|sets|ask|asks|asked|figure|figures|figured|read|reads|eat|eats|ate|treat|treats|treated|perform|performs|establish|establishes|notice|notices|enter|enters|gather|gathers|rush|rushes|miss|misses|boost|boosts|boosted|generate|generates|generated|attract|attracts|attracted|promote|promotes|promoted|enhance|enhances|enhanced|encourage|encourages|encouraged|contribute|contributes|contributed|drive|drives|drove|represent|represents|represented)$/i.test(low)) return true;
+    if (afterHead && /ed$/i.test(low) && low.length > 4 && !/^(unexpected|unopened|repeated|interested|supposed|alleged|complicated|limited|related|dedicated|sophisticated|cultivated|inbound|high-profile)$/i.test(low)) return true;
     return false;
   }
   function isPrepModifier(word) {
-    return /^(the|a|an|this|that|these|those|my|your|his|her|our|their|its|some|any|every|each|no|another|both|few|many|much|several|such|own|very|really|more|most|quite|rather|too|so|not|only|just|other|same|first|second|next|last|new|old|good|bad|great|little|small|large|high|low|long|short|early|late|young|main|public|social|political|cultural|economic|local|global|human|real|true|possible|important|different|various|certain|similar|special|general|common|major|modern|recent|current|natural|national|international|personal|private|official|original|final|single|simple|clear|full|free|open|whole|entire|best|better|worst|big|huge|key|mere|concrete|quiet|close|good|attractive)$/i.test(word);
+    return /^(the|a|an|this|that|these|those|my|your|his|her|our|their|its|some|any|every|each|no|another|both|few|many|much|several|such|own|very|really|more|most|quite|rather|too|so|not|only|just|other|same|first|second|next|last|new|old|good|bad|great|little|small|large|high|low|long|short|early|late|young|main|public|social|political|cultural|economic|local|global|human|real|true|possible|potential|inbound|outbound|domestic|foreign|high-profile|low-profile|significant|substantial|rapid|steady|growing|increasing|rising|important|different|various|certain|similar|special|general|common|major|modern|recent|current|natural|national|international|personal|private|official|original|final|single|simple|clear|full|free|open|whole|entire|best|better|worst|big|huge|key|mere|concrete|quiet|close|attractive)$/i.test(word);
   }
   function idiomObjectStart(prepPos) {
     var a = (words[prepPos] || "").toLowerCase();
@@ -1959,6 +1975,12 @@ function slashSentenceCompute(sentence) {
       continue;
     }
     var word = words[j];
+    if (isParticipleModifierStart(j)) {
+      mark(j, true);
+      markAfterPrepObject(j + 1);
+      j += 1;
+      continue;
+    }
     if (relative.test(word)) mark(j, true);
     else if (coordinator.test(word)) mark(j);
     else if (/^that$/i.test(word)) {
@@ -1997,7 +2019,7 @@ function slashSentenceCompute(sentence) {
     }
     var isWord = /^[A-Za-z0-9]/.test(token);
     if (breakAt[index]) out += " / ";
-    else if (out && !/\/ $/.test(out) && (isWord || !/^[,.!?;:)]$/.test(token))) out += " ";
+    else if (out && !/\/ $/.test(out) && token !== "-" && !/-$/.test(out) && (isWord || !/^[,.!?;:)]$/.test(token))) out += " ";
     out += token;
   });
   return out.replace(/\s+\/\s+/g, " / ").replace(/\s+([,.!?;:])/g, "$1").replace(/[ ]{2,}/g, " ").trim();
@@ -2076,12 +2098,46 @@ function splitByWeights(text, weights) {
   return chunks;
 }
 
+var LEXICAL_POSTPROCESS_RULES = [
+  [/\b안에\s+방문객/g, "해외 유입 방문객"],
+  [/\b안으로\s+방문객/g, "해외 유입 방문객"],
+  [/인바운드\s+방문객\s*수/g, "해외 유입 방문객 수"],
+  [/높은\s+프로필(?:의)?/g, "주목도 높은"],
+  [/고프로필(?:의)?/g, "주목도 높은"],
+  [/짝지어진\s+/g, "맞물려 "],
+  [/결합된\s+함께/g, "맞물려"],
+  [/(?:^|\s)&\s*/g, " 및 "]
+];
+
+function postprocessKorChunk(engChunk, korChunk) {
+  var text = String(korChunk == null ? "" : korChunk)
+    .replace(/\s*\/\/+\s*/g, " ")
+    .replace(/\s+\/\s+/g, " ")
+    .trim();
+  if (!text) return "";
+  LEXICAL_POSTPROCESS_RULES.forEach(function (rule) {
+    text = text.replace(rule[0], rule[1]);
+  });
+  var engLow = String(engChunk || "").toLowerCase();
+  if (engLow.indexOf("inbound") >= 0 && (text.indexOf("안에") >= 0 || text.indexOf("내부") >= 0)) {
+    text = text.replace(/안에/g, "해외 유입").replace(/내부의/g, "해외 유입").replace(/내부/g, "해외 유입");
+  }
+  if (engLow.indexOf("high-profile") >= 0 || engLow.indexOf("high profile") >= 0) {
+    text = text.replace(/높은\s*프로필/g, "주목도 높은").replace(/높은\s*인지도/g, "주목도 높은");
+  }
+  if (engLow.indexOf("coupled with") >= 0 && (text.indexOf("연결된") >= 0 || text.indexOf("짝지어진") >= 0)) {
+    text = text.replace(/연결된/g, "맞물려").replace(/짝지어진/g, "맞물려");
+  }
+  return text.replace(/\s+/g, " ").trim();
+}
+
 function sentenceMappedChunks(sentence, engChunks) {
   var list = asArray(engChunks);
   if (!list.length) return [];
   var direct = list.map(function (chunk, idx) {
     var words = contentTokens(analyze(chunk));
     var prevChunk = idx > 0 ? String(list[idx - 1] || "") : "";
+    var nextChunk = idx + 1 < list.length ? String(list[idx + 1] || "") : "";
     if (words[0] && words[0].key === "and" && /^\s*to\b/i.test(prevChunk)) {
       var tailWords = words.slice(1);
       var tailAdv = [];
@@ -2097,10 +2153,19 @@ function sentenceMappedChunks(sentence, engChunks) {
       if (tailNp) {
         var tailParticle = particleFor("to", tailNp);
         var marked = attachParticle(tailNp, tailParticle === "에게" && tailAdv.indexOf("마찬가지로") >= 0 ? "에게도" : tailParticle);
-        return sanitizeKoreanChunk(["그리고", marked].concat(tailAdv).join(" "));
+        return postprocessKorChunk(chunk, sanitizeKoreanChunk(["그리고", marked].concat(tailAdv).join(" ")));
       }
     }
-    return sanitizeKoreanChunk(koreanChunk(chunk)).replace(/(?:^|\s)&\s*/g, " 및 ").trim();
+    if (/^\s*in\b/i.test(chunk) && /\b(increase|growth|rise|decline|drop|fall|change|shift|surge|expansion|reduction|improvement)\b/i.test(prevChunk)) {
+      var inBody = renderNP(words.slice(1));
+      if (inBody) {
+        var genitive = /^\s*(coupled|combined|associated|paired|linked|accompanied|driven|followed)\b/i.test(nextChunk)
+          ? inBody + "에서의"
+          : inBody + "의";
+        return postprocessKorChunk(chunk, sanitizeKoreanChunk(genitive));
+      }
+    }
+    return postprocessKorChunk(chunk, sanitizeKoreanChunk(koreanChunk(chunk)));
   });
   if (direct.every(isValidKoreanChunk)) return direct;
   var whole = sanitizeKoreanChunk(koreanChunk(sentence));
@@ -2109,7 +2174,7 @@ function sentenceMappedChunks(sentence, engChunks) {
   while (mapped.length < list.length) mapped.push("");
   return list.map(function (chunk, idx) {
     if (isValidKoreanChunk(direct[idx])) return direct[idx];
-    var candidate = sanitizeKoreanChunk(mapped[idx] || "").replace(/(?:^|\s)&\s*/g, " 및 ").trim();
+    var candidate = postprocessKorChunk(chunk, sanitizeKoreanChunk(mapped[idx] || ""));
     return isValidKoreanChunk(candidate) ? candidate : (direct[idx] || candidate);
   });
 }
@@ -2251,19 +2316,19 @@ function fallbackKorChunk(engChunk, sentence, index, engChunks) {
 
 function korChunkOrWait(engChunk, korChunk, sentence, index, engChunks) {
   if (korChunk != null) {
-    var text = String(korChunk).replace(/\s*\/\/+\s*/g, " ").replace(/\s+\/\s+/g, " ").replace(/(?:^|\s)&\s*/g, " 및 ").replace(/\s+/g, " ").trim();
+    var text = postprocessKorChunk(engChunk, korChunk);
     if (isValidKoreanChunk(text)) return text;
   }
   return fallbackKorChunk(engChunk, sentence, index, engChunks);
 }
 
 function alignKorToEng(engChunks, korList, fullKor, sentence) {
-  var kor = asArray(korList).map(function (part) {
-    return String(part == null ? "" : part).replace(/\s*\/\/+\s*/g, " ").replace(/\s+\/\s+/g, " ").replace(/(?:^|\s)&\s*/g, " 및 ").replace(/\s+/g, " ").trim();
+  var kor = asArray(korList).map(function (part, idx) {
+    return postprocessKorChunk(engChunks[idx] || "", part);
   });
   if (kor.length !== engChunks.length) {
     console.warn("청크 길이 불일치", "engChunks", engChunks.length, "korChunks", kor.length);
-    var whole = String(fullKor || "").trim() || (kor.length === 1 ? kor[0] : "");
+    var whole = postprocessKorChunk(sentence || engChunks.join(" "), String(fullKor || "").trim() || (kor.length === 1 ? kor[0] : ""));
     if (whole && /[가-힣]/.test(whole) && engChunks.length > 1) {
       kor = splitByWeights(whole, engChunks.map(chunkWordCount));
     }
@@ -2709,8 +2774,13 @@ function attachParticle(body, particle) {
   if (particle === "로서") return noun + (hasBatchim(noun) ? "으로서" : "로서");
   if (particle === "위해") return noun + (hasBatchim(noun) ? "을 위해" : "를 위해");
   if (particle === "와 함께") return noun + (hasBatchim(noun) ? "과 함께" : "와 함께");
+  if (particle === "와 맞물려") return noun + (hasBatchim(noun) ? "과 맞물려" : "와 맞물려");
+  if (particle === "와 결합하여") return noun + (hasBatchim(noun) ? "과 결합하여" : "와 결합하여");
+  if (particle === "와 관련된") return noun + (hasBatchim(noun) ? "과 관련된" : "와 관련된");
+  if (particle === "를 동반한") return noun + (hasBatchim(noun) ? "을 동반한" : "를 동반한");
+  if (particle === "로 이어져") return noun + (hasBatchim(noun) ? "으로 이어져" : "로 이어져");
   if (particle === "로부터") return noun + (hasBatchim(noun) ? "으로부터" : "로부터");
-  if (particle === "에 대해" || particle === "에 의해" || particle === "에 따르면" || particle === "에도 불구하고") return noun + particle;
+  if (particle === "에 대해" || particle === "에 의해" || particle === "에 따르면" || particle === "에도 불구하고" || particle === "에 힘입어" || particle === "에 뒤이어" || particle === "에 기반하여") return noun + particle;
   if (/^(안으로|위로|통해|사이에|후에|전에|가운데|가로질러|주위에|뒤에|너머|향해|이후로|가까이에|위에|아래에|옆에|따라|앞에|때문에|대신에|밖으로|측면에서|없이|동안|안에|밖에|까지)$/.test(particle)) {
     return noun + " " + particle;
   }
@@ -2914,6 +2984,18 @@ addAdj("general", "일반적이다", "일반적인");
 addAdj("major", "주요하다", "주요한");
 addAdj("current", "현재이다", "현재의");
 addAdj("similar", "유사하다", "유사한");
+addAdj("potential", "잠재적이다", "잠재적인");
+addAdj("inbound", "해외 유입이다", "해외 유입");
+addAdj("outbound", "해외 진출이다", "해외 송출");
+addAdj("domestic", "국내이다", "국내");
+addAdj("foreign", "외국이다", "해외");
+addAdj("significant", "상당하다", "상당한");
+addAdj("substantial", "실질적이다", "실질적인");
+addAdj("rapid", "급격하다", "급격한");
+addAdj("steady", "꾸준하다", "꾸준한");
+addAdj("sustainable", "지속 가능하다", "지속 가능한");
+addAdj("prominent", "두드러지다", "저명한");
+addAdj("notable", "주목할 만하다", "주목할 만한");
 addPos("adv", { alike: "마찬가지로", equally: "동등하게", however: "그러나", therefore: "따라서", thus: "그리하여", instead: "대신에" });
 
 addPos("n", {
@@ -2969,7 +3051,15 @@ addPos("n", {
   maker: "입안자", makers: "입안자들", economy: "경제", entertainment: "엔터테인먼트",
   industry: "산업", market: "시장", resource: "자원", resources: "자원",
   strategy: "전략", development: "발전", growth: "성장", interest: "관심",
-  interest: "관심", support: "지지", public: "대중"
+  support: "지지", public: "대중",
+  increase: "증가", decreases: "감소", decrease: "감소",
+  visitor: "방문객", visitors: "방문객", tourist: "관광객", tourists: "관광객",
+  tourism: "관광 산업", event: "행사", events: "행사들",
+  profile: "위상", impact: "영향", factor: "요인", factors: "요인들",
+  sector: "부문", sectors: "부문", revenue: "수익", investment: "투자",
+  destination: "방문지", destinations: "방문지", region: "지역", regions: "지역",
+  infrastructure: "기반 시설", reputation: "평판",
+  initiative: "구상", initiatives: "추진 과제", authority: "당국", authorities: "당국"
 });
 
 addVerb("go", "가다", { p: "갔다", n: "간다", m: "갈", i: "가" });
@@ -3104,6 +3194,17 @@ addVerb("hope", "바라다", { p: "바랐다", n: "바란다", m: "바랄" });
 addVerb("wish", "바라다", { p: "바랐다", n: "바란다", m: "바랄" });
 addVerb("put", "놓다", { p: "놓았다", n: "놓는다", m: "놓을" });
 addVerb("pay", "내다", { p: "냈다", n: "낸다", m: "낼" });
+addVerb("boost", "활성화하다", { p: "활성화했다", n: "활성화한다", m: "활성화할" });
+addVerb("boosts", "활성화하다", { p: "활성화했다", n: "활성화한다", m: "활성화할", f: "present" });
+addVerb("boosted", "활성화하다", { p: "활성화했다", n: "활성화한다", m: "활성화할", f: "past" });
+addVerb("attract", "이끌다", { p: "이끌었다", n: "이끈다", m: "이끌" });
+addVerb("attracts", "이끌다", { p: "이끌었다", n: "이끈다", m: "이끌", f: "present" });
+addVerb("generate", "창출하다", { p: "창출했다", n: "창출한다", m: "창출할" });
+addVerb("generates", "창출하다", { p: "창출했다", n: "창출한다", m: "창출할", f: "present" });
+addVerb("promote", "촉진하다", { p: "촉진했다", n: "촉진한다", m: "촉진할" });
+addVerb("promotes", "촉진하다", { p: "촉진했다", n: "촉진한다", m: "촉진할", f: "present" });
+addVerb("enhance", "제고하다", { p: "제고했다", n: "제고한다", m: "제고할" });
+addVerb("enhances", "제고하다", { p: "제고했다", n: "제고한다", m: "제고할", f: "present" });
 
 LEX.train = { pos: "n", key: "train", ko: "기차" };
 LEX.training = { pos: "v", key: "training", base: "훈련시키다", past: "훈련시켰다", present: "훈련시킨다", mod: "훈련시킬", form: "ing", ko: "" };
@@ -3131,6 +3232,20 @@ var PHRASES = [
   { w: ["according", "to"], pos: "prep", particle: "에 따르면" },
   { w: ["due", "to"], pos: "prep", particle: "때문에" },
   { w: ["next", "to"], pos: "prep", particle: "옆에" },
+  { w: ["coupled", "with"], pos: "prep", particle: "와 맞물려" },
+  { w: ["combined", "with"], pos: "prep", particle: "와 결합하여" },
+  { w: ["associated", "with"], pos: "prep", particle: "와 관련된" },
+  { w: ["accompanied", "by"], pos: "prep", particle: "를 동반한" },
+  { w: ["driven", "by"], pos: "prep", particle: "에 힘입어" },
+  { w: ["followed", "by"], pos: "prep", particle: "에 뒤이어" },
+  { w: ["based", "on"], pos: "prep", particle: "에 기반하여" },
+  { w: ["resulting", "in"], pos: "prep", particle: "로 이어져" },
+  { w: ["high", "profile"], pos: "adj", attr: "주목도 높은", base: "주목도가 높다", ko: "주목도 높은" },
+  { w: ["low", "profile"], pos: "adj", attr: "눈에 띄지 않는", base: "눈에 띄지 않는다", ko: "눈에 띄지 않는" },
+  { w: ["policy", "maker"], pos: "n", ko: "정책 입안자" },
+  { w: ["policy", "makers"], pos: "n", ko: "정책 입안자들" },
+  { w: ["visitor", "numbers"], pos: "n", ko: "방문객 수" },
+  { w: ["visitor", "number"], pos: "n", ko: "방문객 수" },
   { w: ["not", "only"], pos: "adv", ko: "뿐만 아니라" },
   { w: ["at", "least"], pos: "disc", ko: "적어도" },
   { w: ["of", "course"], pos: "disc", ko: "물론" },
