@@ -88,6 +88,135 @@ SUMMARY_SYSTEM_INSTRUCTION = """당신은 영어 지문 전체를 한국어 한 
 summary와 gist는 그 단문과 같은 값이어야 합니다.
 JSON 객체만 반환하고, summary 값 안에는 마침표가 맨 끝에 하나만 있어야 합니다."""
 
+GRADE_CALIBRATION_PROFILES = {
+    "G1": {
+        "label": "고1 전국연합학력평가 (기초·핵심 논지 파악)",
+        "target_level": "고등학교 1학년 학력평가 수준 (CEFR B1~B2 초입)",
+        "syntax_lexis": (
+            "핵심 논지 파악 중심으로 문항을 설계하고, 비교적 직관적인 구문(기본 관계절, 부사절, to부정사구)과 "
+            "고1 필수 어휘를 사용하여 패러프레이징(Paraphrasing)하십시오."
+        ),
+        "distractor_rule": (
+            "명확한 문맥 단서(핵심어 반복, 직관적 인과 관계)를 기반으로 정답을 도출할 수 있도록 구성하고, "
+            "오답 선지(①~⑤)는 지문 주제와 반대되거나 지문에 언급되지 않은 무관한 진술로 명확히 구분되게 설계하십시오."
+        ),
+    },
+    "G2": {
+        "label": "고2 전국연합학력평가 (중상 난이도·논리 관계 추론)",
+        "target_level": "고등학교 2학년 학력평가 수준 (CEFR B2)",
+        "syntax_lexis": (
+            "복합문, 분사구문, 관계대명사절, 추상 어휘 비중을 확대하고, 원문 핵심 표현을 상위 개념의 학술 어휘로 "
+            "치환(Paraphrasing)하여 빈칸 및 선지를 구성하십시오."
+        ),
+        "distractor_rule": (
+            "지문 내 논리적 대조(however, whereas, instead) 및 인과(therefore, consequently) 단서를 활용해야 풀리도록 설계하고, "
+            "오답 선지(①~⑤)는 지문 속 어휘를 일부 차용하되 인과 방향이나 주체-대상을 비튼 중상 난이도 매력적 오답으로 구성하십시오."
+        ),
+    },
+    "G3": {
+        "label": "고3 대학수학능력시험·평가원 모의평가 (수능 실전·고난도 추상 추론)",
+        "target_level": "고등학교 3학년 수능 및 평가원 모의고사 실전 킬러/준킬러 문항 수준 (CEFR B2+~C1)",
+        "syntax_lexis": (
+            "고난도 추상 개념, 명사구 압축(Nominalization), 복합 관계절·도치·분사구문 등 정교한 학술 구문을 활용하고, "
+            "원문 표현을 그대로 복사하지 않고 고차원적 추상 명사구나 함축적 구문으로 재진술(Re-statement)하여 빈칸과 선지를 설계하십시오."
+        ),
+        "distractor_rule": (
+            "접속부사, 지시어(this, such, these), 대명사, 정관사(the) 등 미세한 응집성(Coherence) 단서 기반의 정교한 논리 추론을 요구하도록 설계하십시오. "
+            "오답 선지(①~⑤)는 지문의 핵심 키워드를 교묘히 포함하면서 부분적 사실 왜곡, 과도한 일반화, 양극단 논리 전도(Polarity Inversion)를 활용한 "
+            "최고 난도의 매력적 오답(High-plausibility Distractors)으로 정교하게 설계하십시오."
+        ),
+    },
+}
+
+TRANSFORM_RESPONSE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "transcript": {"type": "string"},
+        "gradeLevel": {"type": "string"},
+        "gradeLabel": {"type": "string"},
+        "blanks": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "instruction": {"type": "string"},
+                    "passage": {"type": "string"},
+                    "options": {"type": "array", "items": {"type": "string"}},
+                    "answer": {"type": "integer"},
+                    "clue": {"type": "string"},
+                    "explanation": {"type": "string"},
+                },
+                "required": ["instruction", "passage", "options", "answer", "clue", "explanation"],
+            },
+        },
+        "ordering": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "instruction": {"type": "string"},
+                    "intro": {"type": "string"},
+                    "sentences": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "label": {"type": "string"},
+                                "text": {"type": "string"},
+                            },
+                            "required": ["label", "text"],
+                        },
+                    },
+                    "options": {"type": "array", "items": {"type": "string"}},
+                    "answer": {"type": "integer"},
+                    "clue": {"type": "string"},
+                    "explanation": {"type": "string"},
+                },
+                "required": ["instruction", "intro", "sentences", "options", "answer", "clue", "explanation"],
+            },
+        },
+    },
+    "required": ["gradeLevel", "blanks", "ordering"],
+}
+
+
+def normalize_grade_level(raw_grade):
+    code = str(raw_grade or "").strip().upper()
+    if code in ("G1", "1", "고1", "HIGH1"):
+        return "G1"
+    if code in ("G2", "2", "고2", "HIGH2"):
+        return "G2"
+    return "G3"
+
+
+def build_transform_system_instruction(grade_level="G3"):
+    code = normalize_grade_level(grade_level)
+    profile = GRADE_CALIBRATION_PROFILES[code]
+    return f"""당신은 대한민국 대학수학능력시험(CSAT) 및 전국연합학력평가(모의고사) 영어 영역 출제위원입니다.
+제공된 영어 지문을 분석하여 [{profile['label']}] 기준에 부합하는 최고 품질의 수능·모의고사 표준 변형 문제(빈칸 추론 2문항 + 글의 순서 배열 1문항)를 JSON 형식으로만 출제하십시오.
+
+[1. 학년별 난이도 차등화 기준 (Grade-Adaptive Difficulty Calibration: {code})]
+- 목표 수준: {profile['target_level']}
+- 구문 및 어휘 설계: {profile['syntax_lexis']}
+- 매력적 오답(Distractor) 설계: {profile['distractor_rule']}
+
+[2. 출제 유형 1: 빈칸 추론 (Blank Inference, 총 2문항 — 수능 31~34번 표준 포맷)]
+- 발문(`instruction`): "[{code} 빈칸 추론] 다음 빈칸에 들어갈 말로 가장 적절한 것을 고르시오."
+- 지문(`passage`): 지문 전체의 핵심 요지나 중심 주장이 응집된 핵심 구간(1문항: 핵심 개념어/어구, 2문항: 핵심 구/절)을 정확히 한 곳만 `________` (언더스코어 8개)로 빈칸 처리하십시오.
+- 보기(`options`): 5지선다(인덱스 0~4가 ①~⑤에 대응) 영어 선지 5개로 구성하며, 모든 선지는 문법적 형태(품사·구문 구조)와 길이가 평행(Parallel Structure)해야 합니다. 선지 문자열 앞에 번호(①, 1. 등)를 중복 표기하지 마십시오.
+- 정답(`answer`): 1부터 5까지의 정수(1~5)이며, 실제 해당 순서의 `options[answer - 1]`이 빈칸의 정답이어야 합니다.
+- 근거 단서(`clue`): 지문 내에서 정답을 도출하는 결정적 영어 단서 문장/표현과 논리적 연결 고리를 한 줄로 요약하십시오.
+- 해설(`explanation`): 한국어로 ① 지문의 핵심 요지, ② 빈칸 전후의 논리적 단서 및 정답 도출 과정, ③ 매력적인 오답 선지가 왜 오답인지(함정 분석)를 명확히 해설하십시오.
+
+[3. 출제 유형 2: 글의 순서 배열 (Sentence/Paragraph Ordering, 총 1문항 — 수능 36~37번 표준 포맷)]
+- 발문(`instruction`): "[{code} 순서 배열] 주어진 글 다음에 이어질 글의 순서로 가장 적절한 것을 고르시오."
+- 도입 글(`intro`): 지문의 도입 문장(또는 첫 단락)을 제시하십시오.
+- 단락 블록(`sentences`): 이어질 본문을 논리적 호흡에 따라 (A), (B), (C) 3개 블록(`[{{"label":"A","text":"..."}},{{"label":"B","text":"..."}},{{"label":"C","text":"..."}}]`)으로 나누되, **절대 원래 순서(A-B-C) 그대로 배치하지 말고 반드시 섞어서(예: B-A-C, C-A-B, B-C-A, C-B-A 중 하나)** 배치하십시오.
+- 보기(`options`): 수능 표준 5지선다 배열 조합 5개(예: `["(A)-(C)-(B)", "(B)-(A)-(C)", "(B)-(C)-(A)", "(C)-(A)-(B)", "(C)-(B)-(A)"]`)를 제시하십시오.
+- 정답(`answer`): 1부터 5까지의 정수(1~5)로, 실제 원문의 논리적 순서와 일치하는 보기의 번호여야 합니다.
+- 근거 단서(`clue`): (A), (B), (C) 각 단락을 연결하는 접속부사(however, therefore, for example), 지시어(this, these, such), 대명사, 정관사(the) 등 결정적 연결 단서를 명시하십시오.
+- 해설(`explanation`): 한국어로 도입 글 이후 왜 해당 순서로 이어져야 하는지 단락 간 응집성(Coherence)과 지시·연결어 단서를 짚어 단계별로 상세히 해설하십시오."""
+
 
 def read_env_value(name):
     if not ENV_PATH.is_file():
@@ -483,17 +612,29 @@ class FolioHandler(SimpleHTTPRequestHandler):
                 }
             })
         user_text = str(payload.get("user") or "")
+        grade_level = normalize_grade_level(
+            payload.get("gradeLevel") or payload.get("difficulty") or "G3"
+        )
         parts.append({"text": user_text})
-        print("Gemini 문장 단위 요청 1회", len(user_text), flush=True)
+        print(f"Gemini 요청 1회 (len={len(user_text)}, gradeLevel={grade_level})", flush=True)
         generation = {"temperature": temperature, "responseMimeType": "application/json"}
         schema = payload.get("schema")
         system_text = str(payload.get("system") or "")
         summary_request = "핵심 요약" in user_text or "단일 문장" in user_text
-        translate_request = not summary_request and (
+        transform_request = not summary_request and (
+            "변형 문제" in user_text
+            or "빈칸에 들어갈 말" in user_text
+            or "이어질 글의 순서" in user_text
+            or payload.get("task") == "transform"
+        )
+        translate_request = not summary_request and not transform_request and (
             isinstance(schema, dict) or "직독직해" in user_text or "engChunks" in user_text
         )
         if summary_request:
             system_text = SUMMARY_SYSTEM_INSTRUCTION
+        elif transform_request:
+            system_text = build_transform_system_instruction(grade_level)
+            schema = TRANSFORM_RESPONSE_SCHEMA
         elif translate_request:
             system_text = SYSTEM_INSTRUCTION
             schema = TRANSLATE_RESPONSE_SCHEMA
@@ -505,7 +646,15 @@ class FolioHandler(SimpleHTTPRequestHandler):
             "generationConfig": generation
         }
         url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent"
-        kind = "summary" if summary_request else "translate" if translate_request else "other"
+        kind = (
+            "summary"
+            if summary_request
+            else "transform"
+            if transform_request
+            else "translate"
+            if translate_request
+            else "other"
+        )
 
         def make_request():
             return urllib.request.Request(
@@ -686,6 +835,31 @@ def response_is_complete(text, kind):
     if kind == "summary":
         sentence = str(payload.get("summary") or payload.get("gist") or "").strip()
         return is_single_summary_sentence(sentence)
+    if kind == "transform":
+        blanks = payload.get("blanks")
+        ordering = payload.get("ordering")
+        if not isinstance(blanks, list) or not blanks or not isinstance(ordering, list) or not ordering:
+            return False
+        for b_item in blanks:
+            if not isinstance(b_item, dict):
+                return False
+            opts = b_item.get("options")
+            ans = b_item.get("answer")
+            if not isinstance(opts, list) or len(opts) < 5 or not str(b_item.get("passage") or "").strip():
+                return False
+            if not isinstance(ans, int) or not (1 <= ans <= len(opts)):
+                return False
+        for o_item in ordering:
+            if not isinstance(o_item, dict):
+                return False
+            opts = o_item.get("options")
+            sents = o_item.get("sentences")
+            ans = o_item.get("answer")
+            if not isinstance(opts, list) or len(opts) < 5 or not isinstance(sents, list) or len(sents) < 3:
+                return False
+            if not isinstance(ans, int) or not (1 <= ans <= len(opts)):
+                return False
+        return True
     sentences = payload.get("sentences")
     if not isinstance(sentences, list) or not sentences:
         return False

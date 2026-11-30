@@ -157,6 +157,111 @@ body {
   color: #e4cd9a;
 }
 
+.grade-box {
+  margin-top: 0.9rem;
+  border: 1px solid #d9cbb6;
+  border-radius: 0.65rem;
+  background: #fffdf8;
+  padding: 0.85rem 1rem 0.95rem;
+  box-shadow: 0 10px 24px -22px rgba(0, 33, 71, 0.55);
+}
+
+.grade-box.hidden {
+  display: none;
+}
+
+.grade-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.grade-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  border: 1px solid #c4a46a;
+  background: #f3ecdf;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: #002147;
+  white-space: nowrap;
+}
+
+.grade-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.25rem;
+  margin-top: 0.65rem;
+  border-radius: 999px;
+  background: #f3ecdf;
+  padding: 0.25rem;
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+
+.grade-tab {
+  border-radius: 999px;
+  padding: 0.5rem 0.6rem;
+  color: #5c564c;
+  text-align: center;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.grade-tab:hover:not(:disabled) {
+  color: #002147;
+}
+
+.grade-tab:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.grade-tab[data-active="true"] {
+  background: #002147;
+  color: #f7f1e6;
+  box-shadow: 0 2px 6px rgba(0, 33, 71, 0.22);
+}
+
+.q-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.q-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: #f3ecdf;
+  border: 1px solid #e4d7c4;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: #002147;
+}
+
+.clue-box {
+  margin-top: 0.6rem;
+  border-left: 2px solid #c4a46a;
+  padding-left: 0.65rem;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: #3d3832;
+}
+
+.order-block {
+  border-radius: 0.5rem;
+  border: 1px solid #e6d9c4;
+  background: #fdfaf3;
+  padding: 0.65rem 0.8rem;
+}
+
 .btn-primary,
 .btn-ghost,
 .btn-line,

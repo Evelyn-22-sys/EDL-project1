@@ -85,18 +85,118 @@ var TASKS = {
   transform: {
     kicker: "04  ITEM WRITING",
     title: "변형 문제",
-    loading: "빈칸과 순서 배열 문제를 만들고 있습니다.",
+    loading: "수능·모의고사 표준 빈칸 추론 및 순서 배열 문제를 출제하고 있습니다.",
     instruction: [
-      "지문 내용만으로 한국 대학 영어 시험 형식의 문제를 만드세요.",
+      "지문 내용만으로 대한민국 대학수학능력시험(CSAT) 및 전국연합학력평가(모의고사) 표준 형식의 영어 변형 문제를 출제하세요.",
       "JSON 형식:",
-      '{"transcript":"","blanks":[{"instruction":"빈칸에 들어갈 말로 가장 적절한 것을 고르시오.","passage":"의미가 유지된 지문. 빈칸은 ________ 한 곳","options":["보기1","보기2","보기3","보기4","보기5"],"answer":3,"explanation":"정답 근거와 매력적인 오답 하나의 함정"}],"ordering":[{"instruction":"주어진 글 다음에 이어질 글의 순서로 가장 적절한 것을 고르시오.","intro":"첫 문장","sentences":[{"label":"A","text":"학생에게 보여줄 문장"},{"label":"B","text":"..."},{"label":"C","text":"..."}],"options":["(A)-(C)-(B)","(B)-(A)-(C)","(B)-(C)-(A)","(C)-(A)-(B)","(C)-(B)-(A)"],"answer":1,"explanation":"대명사와 접속사 단서를 짚은 한국어 해설"}]}',
-      "빈칸 문제는 2개, 순서 배열은 1개입니다.",
-      "answer는 1부터 5까지의 정수이고, 그 번호의 보기가 실제로 정답이어야 합니다.",
-      "ordering.sentences는 정답 순서가 아니라 A-B-C 라벨로 보여줄 문장입니다. 정답 순서는 options와 answer로만 표현합니다.",
-      "빈칸은 지문의 중심 내용을 묻게 만들고, 세부 연도나 고유명사 암기 문제는 피합니다."
+      '{"transcript":"","gradeLevel":"G3","gradeLabel":"고3 · 수능 실전","blanks":[{"instruction":"다음 빈칸에 들어갈 말로 가장 적절한 것을 고르시오.","passage":"의미가 유지된 지문. 핵심 요지 구간 한 곳만 ________ 처리","options":["보기1","보기2","보기3","보기4","보기5"],"answer":3,"clue":"정답 도출의 근거가 되는 지문 내 핵심 단서","explanation":"① 핵심 요지 ② 빈칸 단서 및 정답 도출 근거 ③ 매력적 오답 함정 분석"}],"ordering":[{"instruction":"주어진 글 다음에 이어질 글의 순서로 가장 적절한 것을 고르시오.","intro":"도입 단락/문장","sentences":[{"label":"A","text":"단락 A"},{"label":"B","text":"단락 B"},{"label":"C","text":"단락 C"}],"options":["(A)-(C)-(B)","(B)-(A)-(C)","(B)-(C)-(A)","(C)-(A)-(B)","(C)-(B)-(A)"],"answer":2,"clue":"연결어·지시어·대명사 등 단락 간 응집성 단서","explanation":"도입 글 이후 단락 간 연결 고리와 정답 순서의 논리적 해설"}]}',
+      "빈칸 추론(Blank Inference) 문항은 2개, 글의 순서 배열(Sentence/Paragraph Ordering) 문항은 1개입니다.",
+      "answer는 1부터 5까지의 정수(①~⑤)이고, 그 번호의 보기가 실제로 정답이어야 합니다.",
+      "ordering.sentences는 정답 순서(A-B-C)가 아니라 반드시 순서를 섞은 A, B, C 단락 블록이며, 정답 배열은 options와 answer로만 표현합니다.",
+      "빈칸은 지문의 핵심 논지를 묻게 만들고, 세부 연도나 고유명사 단순 암기 문제는 피합니다."
     ].join("\n")
   }
 };
+
+var GRADE_LEVELS = {
+  G1: {
+    code: "G1",
+    badge: "고1 · 학평 기초",
+    shortLabel: "고1 학평",
+    desc: "핵심 논지 파악 중심으로 비교적 직관적인 구문과 명확한 문맥 단서 기반의 문항·선지(①~⑤)를 구성합니다.",
+    promptSpec: [
+      "[출제 난이도 기준: 고1 전국연합학력평가 (G1)]",
+      "- 핵심 논지 파악 중심으로 문항을 설계하고, 비교적 직관적인 구문(기본 관계절, 부사절, to부정사구)과 고1 필수 어휘를 사용하여 빈칸 및 선지를 패러프레이징(Paraphrasing)하십시오.",
+      "- 명확한 문맥 단서(핵심어 반복, 직관적 인과 관계)를 기반으로 정답을 도출할 수 있도록 구성하고, 오답 선지(①~⑤)는 지문 주제와 반대되거나 무관한 진술로 명확히 구분되게 설계하십시오."
+    ].join("\n")
+  },
+  G2: {
+    code: "G2",
+    badge: "고2 · 학평 심화",
+    shortLabel: "고2 학평",
+    desc: "복합문·분사구문·추상 어휘 비중을 높이고, 지문 내 논리적 대조/인과 단서를 활용한 중상 난이도 선지(①~⑤)를 구성합니다.",
+    promptSpec: [
+      "[출제 난이도 기준: 고2 전국연합학력평가 (G2)]",
+      "- 복합문, 분사구문, 관계대명사절, 추상 어휘 비중을 확대하고, 원문 핵심 표현을 상위 개념의 학술 어휘로 치환(Paraphrasing)하여 빈칸 및 선지를 구성하십시오.",
+      "- 지문 내 논리적 대조(however, whereas, instead) 및 인과(therefore, consequently) 단서를 활용해야 풀리도록 설계하고, 오답 선지(①~⑤)는 지문 어휘를 일부 차용하되 인과 방향이나 주체-대상을 비튼 중상 난이도 매력적 오답으로 구성하십시오."
+    ].join("\n")
+  },
+  G3: {
+    code: "G3",
+    badge: "고3 · 수능 실전",
+    shortLabel: "고3 수능·모의",
+    desc: "고난도 추상 개념과 접속부사·지시어·문맥 단서 기반의 정교한 논리 추론 및 매력적 오답 선지(①~⑤)를 설계합니다.",
+    promptSpec: [
+      "[출제 난이도 기준: 고3 대학수학능력시험·평가원 모의평가 (G3 수능 실전)]",
+      "- 고난도 추상 개념, 명사구 압축(Nominalization), 복합 관계절·분사구문 등 정교한 학술 구문을 활용하고, 원문 표현을 그대로 복사하지 않고 함축적·추상적 구문으로 재진술(Re-statement)하여 빈칸과 선지를 설계하십시오.",
+      "- 접속부사, 지시어(this, such, these), 대명사, 정관사(the) 등 미세한 응집성(Coherence) 단서 기반의 정교한 논리 추론을 요구하도록 설계하십시오.",
+      "- 오답 선지(①~⑤)는 지문 핵심 키워드를 교묘히 포함하면서 부분적 사실 왜곡, 과도한 일반화, 양극단 논리 전도(Polarity Inversion)를 활용한 최고 난도의 매력적 오답(Distractor)으로 설계하십시오."
+    ].join("\n")
+  }
+};
+
+var TRANSFORM_SCHEMA = {
+  type: "object",
+  properties: {
+    transcript: { type: "string" },
+    gradeLevel: { type: "string" },
+    gradeLabel: { type: "string" },
+    blanks: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          instruction: { type: "string" },
+          passage: { type: "string" },
+          options: { type: "array", items: { type: "string" } },
+          answer: { type: "integer" },
+          clue: { type: "string" },
+          explanation: { type: "string" }
+        },
+        required: ["instruction", "passage", "options", "answer", "clue", "explanation"]
+      }
+    },
+    ordering: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          instruction: { type: "string" },
+          intro: { type: "string" },
+          sentences: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                label: { type: "string" },
+                text: { type: "string" }
+              },
+              required: ["label", "text"]
+            }
+          },
+          options: { type: "array", items: { type: "string" } },
+          answer: { type: "integer" },
+          clue: { type: "string" },
+          explanation: { type: "string" }
+        },
+        required: ["instruction", "intro", "sentences", "options", "answer", "clue", "explanation"]
+      }
+    }
+  },
+  required: ["gradeLevel", "blanks", "ordering"]
+};
+
+function buildTransformSystemPrompt(gradeCode) {
+  var profile = GRADE_LEVELS[gradeCode] || GRADE_LEVELS.G3;
+  return [
+    "당신은 대한민국 대학수학능력시험(CSAT) 및 전국연합학력평가(모의고사) 영어 영역 출제위원입니다.",
+    "학생이 제공한 영어 지문을 분석하여 [" + profile.badge + "] 기준에 맞춘 빈칸 추론(Blank Inference) 2문항과 글의 순서 배열(Sentence/Paragraph Ordering) 1문항을 JSON 객체로만 출제하십시오.",
+    profile.promptSpec,
+    "빈칸 추론 문항의 passage에는 핵심 요지를 담은 구간 한 곳만 ________ 로 표시하고, 5지선다(options 5개)는 문법 구조가 평행해야 하며 앞에 번호를 붙이지 마십시오.",
+    "순서 배열 문항의 sentences 배열은 (A), (B), (C) 3개 단락 블록이며, 반드시 원래 순서를 섞어서 배치하고 options 5개 중 정답 번호(1~5)를 answer에 넣으십시오.",
+    "각 문항의 clue에는 정답의 근거가 되는 지문 내 영어 단서와 연결 고리를 적고, explanation에는 한국어로 정답 도출 과정과 매력적 오답 분석을 상세히 작성하십시오."
+  ].join("\n");
+}
 
 var TRANSLATE_SCHEMA = {
   type: "object",
@@ -187,6 +287,10 @@ var els = {
   vocabNotes: document.getElementById("vocab-notes"),
   sourceNote: document.getElementById("source-note"),
   taskGrid: document.getElementById("task-grid"),
+  gradeBox: document.getElementById("grade-level-box"),
+  gradeSelector: document.getElementById("grade-selector"),
+  gradeBadge: document.getElementById("grade-badge"),
+  gradeDesc: document.getElementById("grade-desc"),
   analysisTools: document.getElementById("analysis-tools"),
   resultPanel: document.getElementById("result-panel"),
   submitHint: document.getElementById("submit-hint"),
@@ -234,6 +338,7 @@ var authMode = "login";
 var adminClicks = [];
 
 var selectedTask = "translate";
+var selectedGradeLevel = "G3";
 var isSubmitted = false;
 var cameraStream = null;
 var facingMode = "environment";
@@ -1468,9 +1573,10 @@ async function resolveGeminiSettings(task) {
   return saved;
 }
 
-async function askGeminiFromEnv(system, userText, image, temperature, signal, schema) {
+async function askGeminiFromEnv(system, userText, image, temperature, signal, schema, extraPayload) {
   var packed = image ? visionImage(image) : null;
   if (image && !packed) throw new ApiError("사진 데이터를 읽지 못했습니다. JPG 또는 PNG로 다시 올려 주세요.");
+  var extra = extraPayload && typeof extraPayload === "object" ? extraPayload : {};
   async function post(activeSchema) {
     var response;
     try {
@@ -1481,6 +1587,9 @@ async function askGeminiFromEnv(system, userText, image, temperature, signal, sc
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           model: envGeminiModel || defaultModel("gemini"),
+          task: extra.task || selectedTask,
+          gradeLevel: extra.gradeLevel || selectedGradeLevel,
+          difficulty: extra.gradeLevel || selectedGradeLevel,
           system: system,
           user: userText,
           temperature: temperature,
@@ -1520,7 +1629,7 @@ function parseModelJson(text) {
   return JSON.parse(trimmed.slice(start, end + 1));
 }
 
-function buildUserPrompt(instruction, passage, hasImage) {
+function buildUserPrompt(instruction, passage, hasImage, task, gradeLevel) {
   var source = passage || "(텍스트 없음. 첨부 이미지를 읽어 영어 지문을 복원하세요.)";
   var chunkSpec = "";
   if (passage && instruction.indexOf("직독직해") >= 0) {
@@ -1532,10 +1641,15 @@ function buildUserPrompt(instruction, passage, hasImage) {
     });
     chunkSpec = "\n\n[입력 문장별 고정 영어 청크 배열 (engChunks)]\n" + specItems.join("\n") + "\n위 각 문장의 engChunks 배열 순서와 개수를 절대 변경하지 말고, 문장 전체 통번역(fullKor)을 먼저 수행한 뒤 정확히 1:1로 대응하는 korChunks 배열을 반환하세요.";
   }
+  var gradeSpec = "";
+  if (task === "transform" || instruction.indexOf("변형 문제") >= 0) {
+    var profile = GRADE_LEVELS[gradeLevel] || GRADE_LEVELS[selectedGradeLevel] || GRADE_LEVELS.G3;
+    gradeSpec = "\n\n" + profile.promptSpec + "\n응답 JSON의 gradeLevel 필드는 \"" + profile.code + "\", gradeLabel 필드는 \"" + profile.badge + "\"로 설정하세요.";
+  }
   var extra = hasImage
     ? "\n\n이미지가 첨부되어 있습니다. 텍스트가 비어 있을 때만 이미지를 읽고, 텍스트가 있으면 텍스트를 기준으로 하세요."
     : "";
-  return instruction + extra + chunkSpec + "\n\n지문:\n\"\"\"\n" + source + "\n\"\"\"";
+  return instruction + extra + chunkSpec + gradeSpec + "\n\n지문:\n\"\"\"\n" + source + "\n\"\"\"";
 }
 
 function setHeading(task) {
@@ -1546,7 +1660,28 @@ function setHeading(task) {
     return;
   }
   els.resultKicker.textContent = info.kicker;
-  els.resultTitle.textContent = info.title;
+  if (task === "transform") {
+    var profile = GRADE_LEVELS[selectedGradeLevel] || GRADE_LEVELS.G3;
+    els.resultTitle.textContent = info.title + " · " + profile.shortLabel;
+  } else {
+    els.resultTitle.textContent = info.title;
+  }
+}
+
+function syncGradeLevelUI() {
+  var profile = GRADE_LEVELS[selectedGradeLevel] || GRADE_LEVELS.G3;
+  if (els.gradeBox) {
+    var showGrade = selectedTask === "transform";
+    els.gradeBox.classList.toggle("hidden", !showGrade);
+    els.gradeBox.setAttribute("aria-hidden", showGrade ? "false" : "true");
+  }
+  if (els.gradeBadge) els.gradeBadge.textContent = profile.badge;
+  if (els.gradeDesc) els.gradeDesc.textContent = profile.desc;
+  document.querySelectorAll(".grade-tab").forEach(function (button) {
+    var on = button.dataset.grade === profile.code;
+    button.dataset.active = on ? "true" : "false";
+    button.setAttribute("aria-checked", on ? "true" : "false");
+  });
 }
 
 function markSelected() {
@@ -1555,6 +1690,7 @@ function markSelected() {
     button.dataset.active = on ? "true" : "false";
     button.setAttribute("aria-pressed", on ? "true" : "false");
   });
+  syncGradeLevelUI();
 }
 
 function syncSubmitLabel(busy) {
@@ -1612,7 +1748,7 @@ function resetWorkspace() {
 }
 
 function setBusy(task, busy) {
-  document.querySelectorAll(".task-btn").forEach(function (button) {
+  document.querySelectorAll(".task-btn, .grade-tab").forEach(function (button) {
     button.disabled = busy;
   });
   syncSubmitLabel(busy);
@@ -1720,19 +1856,25 @@ function questionCard(item) {
   var answer = answerNumber(item.answer, options.length);
   var optionHtml = options.map(function (option, index) {
     var body = cleanChoiceBody(String(option || ""));
+    var mark = CIRCLED[index] || ((index + 1) + ".");
     return '<li class="choice" data-option="' + (index + 1) + '">'
-      + '<span class="choice-no">' + (index + 1) + ".</span> " + textBlock(body) + "</li>";
+      + '<span class="choice-no">' + esc(mark) + "</span> " + textBlock(body) + "</li>";
   }).join("");
-  var answerLabel = answer ? answer + "." : "번호 확인 필요";
+  var answerMark = answer ? (CIRCLED[answer - 1] || (answer + ".")) : "번호 확인 필요";
+  var badgeHtml = item.badge ? '<span class="q-badge">' + esc(item.badge) + "</span>" : "";
+  var clueHtml = item.clue
+    ? '<p class="clue-box"><span class="navy font-semibold">출제 단서 · </span>' + textBlock(item.clue) + "</p>"
+    : "";
   return ''
     + '<article class="q-card" data-question>'
-    + '<p class="q-kicker">문제 ' + item.index + "</p>"
-    + '<p class="mt-1 text-sm font-semibold">' + textBlock(item.instruction) + "</p>"
+    + '<div class="q-head"><p class="q-kicker">문제 ' + item.index + (item.typeLabel ? " · " + esc(item.typeLabel) : "") + "</p>" + badgeHtml + "</div>"
+    + '<p class="mt-1.5 text-sm font-semibold">' + textBlock(item.instruction) + "</p>"
     + '<div class="mt-4">' + item.body + "</div>"
     + '<ol class="option-list">' + optionHtml + "</ol>"
     + '<button type="button" class="reveal" data-reveal>정답과 해설 보기</button>'
     + '<div class="answer-panel hidden" data-answer="' + (answer || "") + '">'
-    + '<p class="navy text-sm font-semibold">정답 ' + esc(answerLabel) + "</p>"
+    + '<p class="navy text-sm font-semibold">정답 ' + esc(answerMark) + "</p>"
+    + clueHtml
     + '<p class="mt-2 text-sm leading-6">' + textBlock(item.explanation) + "</p></div></article>";
 }
 
@@ -2715,15 +2857,21 @@ function renderAnnotate(data) {
 }
 
 function renderTransform(data) {
-  var blanks = asArray(data.blanks);
-  var ordering = asArray(data.ordering);
+  var gradeCode = (data && data.gradeLevel) || selectedGradeLevel || "G3";
+  var profile = GRADE_LEVELS[gradeCode] || GRADE_LEVELS.G3;
+  var badgeText = (data && data.gradeLabel) || profile.badge;
+  var blanks = asArray(data && data.blanks);
+  var ordering = asArray(data && data.ordering);
   var blankHtml = blanks.map(function (item, index) {
     return questionCard({
       index: index + 1,
-      instruction: item.instruction || "빈칸에 들어갈 말로 가장 적절한 것을 고르시오.",
+      typeLabel: "빈칸 추론",
+      badge: badgeText,
+      instruction: item.instruction || "다음 빈칸에 들어갈 말로 가장 적절한 것을 고르시오.",
       body: '<p class="passage-face text-[16px] leading-8 break-words">' + renderBlankPassage(item.passage) + "</p>",
       options: item.options,
       answer: item.answer,
+      clue: item.clue || "",
       explanation: item.explanation
     });
   }).join("");
@@ -2731,16 +2879,19 @@ function renderTransform(data) {
     var sentences = asArray(item.sentences).map(function (sentence, sentenceIndex) {
       var label = sentence && sentence.label ? sentence.label : String.fromCharCode(65 + sentenceIndex);
       var text = typeof sentence === "string" ? sentence : (sentence && sentence.text) || "";
-      return '<p class="text-sm leading-6"><span class="navy font-semibold">(' + esc(label) + ")</span> " + textBlock(text) + "</p>";
+      return '<div class="order-block"><p class="passage-face text-[15px] leading-7 break-words"><span class="navy font-sans font-bold">(' + esc(label) + ")</span> " + textBlock(text) + "</p></div>";
     }).join("");
     return questionCard({
       index: blanks.length + index + 1,
+      typeLabel: "글의 순서 배열",
+      badge: badgeText,
       instruction: item.instruction || "주어진 글 다음에 이어질 글의 순서로 가장 적절한 것을 고르시오.",
       body: ''
         + '<div class="intro-block passage-face">' + textBlock(item.intro) + "</div>"
-        + '<div class="sentence-list">' + sentences + "</div>",
+        + '<div class="sentence-list mt-3">' + sentences + "</div>",
       options: item.options,
       answer: item.answer,
+      clue: item.clue || "",
       explanation: item.explanation
     });
   }).join("");
@@ -2748,9 +2899,9 @@ function renderTransform(data) {
     return '<p class="empty-note">문제를 만들지 못했습니다. 제출 버튼으로 한 번 더 실행해 주세요.</p>';
   }
   return ''
-    + '<h3 class="section-title">빈칸</h3>'
+    + '<h3 class="section-title">빈칸 추론 · ' + esc(badgeText) + "</h3>"
     + '<div class="mt-3 space-y-4">' + (blankHtml || '<p class="empty-note">빈칸 문제가 없습니다.</p>') + "</div>"
-    + '<h3 class="section-title spaced">순서 배열</h3>'
+    + '<h3 class="section-title spaced">글의 순서 배열 · ' + esc(badgeText) + "</h3>"
     + '<div class="mt-3 space-y-4">' + (orderHtml || '<p class="empty-note">순서 배열 문제가 없습니다.</p>') + "</div>";
 }
 
@@ -4603,6 +4754,7 @@ function buildMock(task, passage, hasImage) {
     };
   }
   if (task === "transform") {
+    var gradeProfile = GRADE_LEVELS[selectedGradeLevel] || GRADE_LEVELS.G3;
     function makeBlank(sentence, shift) {
       var local = contentWords(sentence);
       var known = local.filter(function (word) { return glossWord(word) !== word; });
@@ -4622,7 +4774,7 @@ function buildMock(task, passage, hasImage) {
       var answer = options.findIndex(function (item) { return item.toLowerCase() === answerWord.toLowerCase(); }) + 1;
       var pattern = new RegExp("\\b" + answerWord.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i");
       var cloze = sentence.replace(pattern, "________");
-      return { cloze: cloze, options: options.slice(0, 5), answer: answer, answerWord: answerWord };
+      return { cloze: cloze, options: options.slice(0, 5), answer: answer, answerWord: answerWord, sourceSentence: sentence };
     }
     var firstBlank = makeBlank(sentences[0], 2);
     var secondBlank = makeBlank(sentences[1] || sentences[0], 1);
@@ -4630,29 +4782,33 @@ function buildMock(task, passage, hasImage) {
     return {
       demo: demo,
       transcript: transcript,
+      gradeLevel: gradeProfile.code,
+      gradeLabel: gradeProfile.badge,
       blanks: [firstBlank, secondBlank].map(function (blank) {
         var gloss = glossWord(blank.answerWord);
         var meaning = gloss === blank.answerWord ? blank.answerWord : blank.answerWord + " (" + gloss + ")";
         return {
-          instruction: "빈칸에 들어갈 말로 가장 적절한 것을 고르시오.",
+          instruction: "[" + gradeProfile.shortLabel + " 빈칸 추론] 다음 빈칸에 들어갈 말로 가장 적절한 것을 고르시오.",
           passage: blank.cloze,
           options: blank.options,
           answer: blank.answer,
-          explanation: "빈칸의 원래 말은 " + meaning + " 입니다. 앞뒤 수식과 이어지려면 이 말이 필요합니다."
+          clue: "문맥 속 핵심어 '" + blank.answerWord + "'와 앞뒤 수식 구조의 호응",
+          explanation: "[" + gradeProfile.badge + " 해설] 빈칸에 들어갈 핵심 어휘는 " + meaning + "입니다. 앞뒤 문맥의 논리적 흐름과 수식 관계를 고려할 때 해당 표현이 중심 논지를 완성합니다."
         };
       }),
       ordering: [
         {
-          instruction: "주어진 글 다음에 이어질 글의 순서로 가장 적절한 것을 고르시오.",
+          instruction: "[" + gradeProfile.shortLabel + " 순서 배열] 주어진 글 다음에 이어질 글의 순서로 가장 적절한 것을 고르시오.",
           intro: chunks[0],
           sentences: [
-            { label: "A", text: chunks[1] },
-            { label: "B", text: chunks[2] },
+            { label: "A", text: chunks[2] },
+            { label: "B", text: chunks[1] },
             { label: "C", text: chunks[3] }
           ],
-          options: ["(A)-(B)-(C)", "(A)-(C)-(B)", "(B)-(A)-(C)", "(B)-(C)-(A)", "(C)-(A)-(B)"],
-          answer: 1,
-          explanation: "주어진 글 다음에 원문의 다음 흐름이 A, B, C 순서로 이어집니다."
+          options: ["(A)-(C)-(B)", "(B)-(A)-(C)", "(B)-(C)-(A)", "(C)-(A)-(B)", "(C)-(B)-(A)"],
+          answer: 2,
+          clue: "도입부 이후 (B)의 세부 부연 -> (A)의 논리 전개 -> (C)의 결론 도출 흐름",
+          explanation: "[" + gradeProfile.badge + " 해설] 주어진 도입 글 다음에는 핵심 소재를 이어받는 (B)가 먼저 오고, 이를 구체화하는 (A)를 거쳐 최종 결론을 맺는 (C)로 이어지는 (B)-(A)-(C) 순서가 가장 적절합니다."
         }
       ]
     };
@@ -4870,14 +5026,20 @@ async function runTask(task) {
       showParsed(task, localMock, task === "translate" ? "브라우저 직독직해" : "시뮬레이션 · 저장된 API 키 없음");
       return;
     }
-    var schema = task === "translate" ? TRANSLATE_SCHEMA : null;
-    var prompt = buildUserPrompt(info.instruction, useText ? passage : "", !useText && Boolean(imageFile));
+    var schema = task === "translate" ? TRANSLATE_SCHEMA : task === "transform" ? TRANSFORM_SCHEMA : null;
+    var prompt = buildUserPrompt(info.instruction, useText ? passage : "", !useText && Boolean(imageFile), task, selectedGradeLevel);
     if (task === "translate" && useText) {
       console.log("API 전송 문장", segmentSentences(passage).map(slashSentence));
     }
-    var system = task === "translate" ? TRANSLATE_SYSTEM_PROMPT : task === "summary" ? SUMMARY_SYSTEM_PROMPT : SYSTEM_PROMPT;
+    var system = task === "translate"
+      ? TRANSLATE_SYSTEM_PROMPT
+      : task === "summary"
+        ? SUMMARY_SYSTEM_PROMPT
+        : task === "transform"
+          ? buildTransformSystemPrompt(selectedGradeLevel)
+          : SYSTEM_PROMPT;
     var image = useText ? null : imageFile;
-    var temperature = task === "transform" ? 0.6 : 0.2;
+    var temperature = task === "transform" ? 0.55 : 0.2;
     var attempts = settings.fromEnv ? 2 : 3;
     var result = null;
     var parsed = null;
@@ -4885,7 +5047,10 @@ async function runTask(task) {
     for (var attempt = 0; attempt < attempts; attempt += 1) {
       if (token !== renderToken || controller.signal.aborted) return;
       if (settings.fromEnv) {
-        result = await askGeminiFromEnv(system, prompt, image, temperature, controller.signal, schema);
+        result = await askGeminiFromEnv(system, prompt, image, temperature, controller.signal, schema, {
+          task: task,
+          gradeLevel: selectedGradeLevel
+        });
       } else if (settings.provider === "gemini") {
         result = await askGemini(settings, system, prompt, image, temperature, controller.signal, schema);
       } else {
@@ -4924,9 +5089,12 @@ async function runTask(task) {
       showParsed(task, await buildMockAsync(task, passage, Boolean(imageFile)), "시뮬레이션 · 모델 응답을 읽지 못해 예시로 표시");
       return;
     }
+    var gradeBadgeNote = task === "transform" && GRADE_LEVELS[selectedGradeLevel]
+      ? " · " + GRADE_LEVELS[selectedGradeLevel].badge
+      : "";
     var tokenNote = result.tokens ? " · " + Number(result.tokens).toLocaleString("ko-KR") + " tokens" : "";
     var metaName = settings.fromEnv ? "Gemini " + settings.model : settings.model;
-    showParsed(task, parsed, metaName + tokenNote);
+    showParsed(task, parsed, metaName + gradeBadgeNote + tokenNote);
   } catch (error) {
     if (token !== renderToken) return;
     setHeading(task);
@@ -5051,6 +5219,19 @@ function bind() {
     selectedTask = button.dataset.task;
     markSelected();
   });
+  if (els.gradeSelector) {
+    els.gradeSelector.addEventListener("click", function (event) {
+      var button = event.target.closest("[data-grade]");
+      if (!button || button.disabled) return;
+      var code = button.dataset.grade;
+      if (!GRADE_LEVELS[code]) return;
+      selectedGradeLevel = code;
+      syncGradeLevelUI();
+      if (selectedTask === "transform" && els.resultBody && els.resultBody.dataset.state === "ready") {
+        setHeading("transform");
+      }
+    });
+  }
   els.submit.addEventListener("click", function () {
     if (!isSubmitted) {
       revealWorkspace();
