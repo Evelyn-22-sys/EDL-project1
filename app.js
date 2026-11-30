@@ -43,17 +43,18 @@ var TASKS = {
     instruction: [
       "영어 지문을 직독직해 JSON으로만 답하세요. 슬래시(/)가 포함된 문장 전체를 한 번에 통번역한 뒤, 그 결과를 청크로 나눕니다.",
       "단순 직역을 배제하고, 해당 지문의 학술적/전문적 맥락(Academic/Contextual Context)을 완벽히 반영하여 각 청크의 수식 관계와 논리적 디테일을 살린 고급 한국어 번역을 수행할 것.",
+      "원문 청크(engChunks)에 포함된 명사, 동사, 형용사, 부사, 전치사구, 괄호 ( ... ) 내 세부 항목 및 접속·수식 요소를 임의로 생략하거나 축약하지 말고, 각 청크의 모든 의미 요소를 빠짐없이 한국어 청크(korChunks)에 반영할 것.",
       "반드시 문장 전체의 자연스러운 한국어 통번역(Full Sentence Translation)을 먼저 수행한 뒤, 슬래시(/)로 분할된 영어 의미 단위 청크(Chunks)의 순서와 개수에 정확히 1:1 대응하도록 한국어 번역 조각들을 배분하여 배열(Array) 형태로 반환할 것. 절대 단어 단위의 직역이나 무작위 토큰 분할을 하지 말 것.",
       "1. 입력된 각 문장의 fullKor(자연스러운 한국어 문장 전체 통번역)를 먼저 완성하십시오.",
-      "2. A potential increase / in inbound visitor numbers / coupled with...와 같이 명사를 수식하는 전치사구 및 분사구문 구조에서, 수식받는 피수식어와의 연결성이 끊기지 않고 자연스러운 한국어 어순의 밀도 있는 표현으로 매핑되도록 engChunks와 korChunks 간의 의미 밀도(Semantic Density)를 최적화하십시오.",
-      "3. it, of, and, to, inbound 같은 어휘를 문맥 없이 기계적으로 치환('그것', '의', '&', '를', '안에' 등)하거나 쪼개는 것을 엄격히 금지합니다.",
+      "2. 괄호 (travel, accommodation, retail) 같은 세부 나열 항목을 절대 생략하지 말고 (여행, 숙박, 소매업)처럼 모두 번역하여 해당 청크에 포함하십시오.",
+      "3. 관용구·구동사·분사구문(coupled with -> ~와 맞물려, in order to V -> ~하기 위해, high-profile -> 주목도 높은 등)은 단어별 직역('순서에서' 등)을 금지하고 문맥에 맞는 정확한 한국어 표현으로 번역하십시오.",
       "4. 각 korChunks 원소는 반드시 자연스러운 한국어 어절/구 단위로 구성되어야 하며, '&' 같은 기호나 조사 한 글자('를', '의', '외' 등)만 단독 청크로 남기지 마십시오.",
       "규칙 1 문장 분할: 마침표, 물음표, 느낌표에서만 문장을 나눕니다. 큰따옴표 안의 온점은 문장을 나누지 않습니다. Mr. Mrs. Ms. Dr. Prof.와 U.S. 같은 약어의 온점도 문장을 나누지 않습니다. 인용문 뒤의 she said, I said 같은 화자 태그는 그 태그 끝의 온점까지 같은 문장으로 둡니다.",
       "규칙 2: engChunks는 입력 문장에 이미 들어 있는 슬래시 사이의 영어 원문입니다. 슬래시 위치나 청크 개수를 절대 바꾸지 않습니다.",
       "영어 철자를 한글 발음으로 옮기지 않습니다. 인용 속 인사와 호칭도 그 뜻으로 옮기고, AJ처럼 대문자만 있는 이니셜은 라틴 글자로 남깁니다.",
       "JSON 원소에는 슬래시와 // 를 넣지 않습니다.",
       "JSON 형식 및 Few-shot 예시:",
-      '{"sentences":[{"fullKor":"컬처테인먼트의 경제적 이득은 정치인들과 정책 입안자들 모두에게 그것을 매력적인 요소로 만든다.","engChunks":["The economic benefit","of culturtainment","makes it attractive","to politicians","and policy makers alike."],"korChunks":["경제적 이득은","컬처테인먼트가 창출하는","그것을 매력적인 요소로 만든다","정치인들에게","그리고 정책 입안자들 모두에게도 마찬가지로."]},{"fullKor":"주목도 높은 대형 행사들과 맞물린 해외 유입 방문객 수의 잠재적 증가는 지역 경제를 활성화할 수 있다.","engChunks":["A potential increase","in inbound visitor numbers","coupled with high-profile events","can boost the local economy."],"korChunks":["잠재적인 증가는","해외 유입 방문객 수의","주목도 높은 행사들과 맞물려","지역 경제를 활성화할 수 있다."]}]}'
+      '{"sentences":[{"fullKor":"컬처테인먼트의 경제적 이득은 정치인들과 정책 입안자들 모두에게 그것을 매력적인 요소로 만든다.","engChunks":["The economic benefit","of culturtainment","makes it attractive","to politicians","and policy makers alike."],"korChunks":["경제적 이득은","컬처테인먼트가 창출하는","그것을 매력적인 요소로 만든다","정치인들에게","그리고 정책 입안자들 모두에게도 마찬가지로."]},{"fullKor":"주목도 높은 대형 행사들과 맞물린 해외 유입 방문객 수의 잠재적 증가는 지역 경제를 발전시키기 위해 관련 부문들(여행, 숙박, 소매업)을 활성화할 수 있다.","engChunks":["A potential increase","in inbound visitor numbers","coupled with high-profile events","can boost related sectors (travel, accommodation, retail)","in order to develop the local economy."],"korChunks":["잠재적인 증가는","해외 유입 방문객 수에서의","주목도 높은 행사들과 맞물려","관련 부문들(여행, 숙박, 소매업)을 활성화할 수 있다","지역 경제를 발전시키기 위해."]}]}'
     ].join("\n")
   },
   summary: {
@@ -119,14 +120,15 @@ var TRANSLATE_SCHEMA = {
 var TRANSLATE_SYSTEM_PROMPT = [
   "당신은 영어 지문의 문맥과 구문 구조를 파악하여 최고 수준의 정밀한 직독직해(Chunk-based Direct Reading)를 생성하는 학술·시사 전문 번역 엔진입니다.",
   "단순 직역을 배제하고, 해당 지문의 학술적/전문적 맥락(Academic/Contextual Context)을 완벽히 반영하여 각 청크의 수식 관계와 논리적 디테일을 살린 고급 한국어 번역을 수행할 것.",
+  "원문 청크(engChunks)에 포함된 명사, 동사, 형용사, 부사, 전치사구, 괄호 ( ... ) 내 세부 항목 및 접속·수식 요소를 임의로 생략하거나 축약하지 말고, 각 청크의 모든 의미 요소를 빠짐없이 한국어 청크(korChunks)에 반영할 것.",
   "청크 단위로 쪼개서 개별 단어를 기계적으로 번역하지 말고, 반드시 아래 3단계 파이프라인을 엄격히 수행하십시오.",
   "[1단계: 전체 문장 통번역 선행 및 고급 문맥 인식 (Pre-translation & Academic Contextualization)]",
   "- 슬래시(/)로 나뉜 청크를 개별적으로 번역하기 전에, 지문 전체의 학술적·시사적·문학적 어조(Register)와 5형식/복합 수식어구 구조를 파악하여 원어민 수준의 정교하고 자연스러운 한국어 통번역(fullKor)을 먼저 완성하십시오.",
-  "- potential(잠재적인), inbound(해외 유입/방한·방문), high-profile(세간의 이목을 끄는/주목도가 높은), coupled with(~와 맞물려/~와 결합하여), culturtainment(컬처테인먼트) 등 학술·시사 어휘와 복합 수식어의 세부 뉘앙스를 누락 없이 정확히 살리십시오.",
-  "[2단계: 토큰 간 종속성 및 수식어구 정합성 유지 (Dependency & Modifier Alignment)]",
-  "- 1단계에서 완성된 fullKor를 바탕으로, 슬래시(/)로 분할된 영어 의미 단위 청크(engChunks)의 개수와 구조에 정확히 1:1로 대응하는 한국어 의미 조각 배열(korChunks)을 생성하십시오.",
-  "- A potential increase / in inbound visitor numbers / coupled with...와 같이 명사를 수식하는 전치사구 및 분사구문 구조에서, 수식받는 피수식어와의 연결성이 끊기지 않고 자연스러운 한국어 어순의 밀도 있는 표현으로 매핑되도록 engChunks와 korChunks 간의 의미 밀도(Semantic Density)를 최적화하십시오.",
-  "- 절대 기계적인 단어별 직역(word-by-word mapping)이나 어색한 형태소 치환(예: inbound -> '안에', it -> '그것', of -> '의', and -> '&')을 하지 마십시오.",
+  "- potential(잠재적인), inbound(해외 유입/방한·방문), high-profile(세간의 이목을 끄는/주목도가 높은), coupled with(~와 맞물려/~와 결합하여), in order to V(~하기 위해), culturtainment(컬처테인먼트) 등 관용구·구동사·분사구문과 학술·시사 어휘의 세부 뉘앙스를 누락 없이 정확히 살리십시오.",
+  "[2단계: 단어·구문 생략 금지(Zero-Omission) 및 청크 1:1 정밀 배분 (Context-Aware Chunk Alignment)]",
+  "- 1단계에서 완성된 fullKor를 바탕으로, 슬래시(/)로 분할된 영어 의미 단위 청크(engChunks)의 개수와 구조에 정확히 1:1 인덱스로 대응하는 한국어 의미 조각 배열(korChunks)을 생성하십시오.",
+  "- 괄호 및 나열 요소 생략 절대 금지: 원문 청크에 (travel, accommodation, retail)이나 대시, 쉼표 나열 항목이 포함되어 있으면 단 하나의 항목도 생략·축약하지 말고 (여행, 숙박, 소매업)처럼 괄호와 내부 세부 항목을 모두 한국어 청크에 그대로 보존하여 번역하십시오.",
+  "- 관용구·구동사·분사구문 정밀 번역: in order to develop을 '순서에서'처럼 단어 단위로 오역하거나 동사를 누락하지 말고 반드시 '~을 발전시키기 위해'처럼 목적·의미가 완결된 표현으로 번역하십시오.",
   "- 각 korChunks 원소는 반드시 독립적으로 읽어도 의미가 통하는 자연스러운 한국어 구(Phrase)/어절 단위여야 하며, 조사 한 글자('를', '의', '외', '에' 등)나 특수기호('&', '/')만 단독 청크로 남기지 마십시오.",
   "[3단계: 응답 데이터 구조 (JSON Schema)]",
   "- 응답은 {\"sentences\":[{\"fullKor\":\"...\",\"engChunks\":[\"...\"],\"korChunks\":[\"...\"]}]} 형식의 JSON만 반환하며, 모든 문장에서 len(engChunks) == len(korChunks)를 엄격히 만족해야 합니다."
@@ -1802,10 +1804,13 @@ function slashSentenceCompute(sentence) {
   }
   function openDash(wordPos) {
     var count = 0;
+    var parenDepth = 0;
     for (var index = 0; index < wordIndexes[wordPos]; index += 1) {
       if (tokens[index] === "—" || tokens[index] === "–") count += 1;
+      else if (tokens[index] === "(" || tokens[index] === "[") parenDepth += 1;
+      else if ((tokens[index] === ")" || tokens[index] === "]") && parenDepth > 0) parenDepth -= 1;
     }
-    return count % 2 === 1;
+    return count % 2 === 1 || parenDepth > 0;
   }
   var subord = /^(when|if|although|though|because|while|whereas|unless|until|since|whether)$/i;
   var subject = /^(i|you|we|they|he|she|it|this|there|readers|people|one)$/i;
@@ -1981,6 +1986,14 @@ function slashSentenceCompute(sentence) {
       j += 1;
       continue;
     }
+    var wLow = word.toLowerCase();
+    var wNext1 = (words[j + 1] || "").toLowerCase();
+    var wNext2 = (words[j + 2] || "").toLowerCase();
+    if ((wLow === "in" && wNext1 === "order" && wNext2 === "to") || (wLow === "so" && wNext1 === "as" && wNext2 === "to")) {
+      mark(j, true);
+      j += 2;
+      continue;
+    }
     if (relative.test(word)) mark(j, true);
     else if (coordinator.test(word)) mark(j);
     else if (/^that$/i.test(word)) {
@@ -1988,11 +2001,11 @@ function slashSentenceCompute(sentence) {
       if (!/^(so|of|after|before|in|on|at|for|with|from|by|to|a|an|the|this)$/i.test(prev)) mark(j);
     } else if (isInfinitiveTo(j)) {
       if (!idiomHoldsPrep(j)) mark(j);
-      markAfterInfinitive(j);
+      if (!idiomHoldsPrep(j)) markAfterInfinitive(j);
     } else if (isBareObject(j)) mark(j);
     else if (prep.test(word)) {
       markPrep(j);
-      markAfterPrepObject(j);
+      if (!(wLow === "in" && wNext1 === "order" && wNext2 === "to")) markAfterPrepObject(j);
     }
   }
   var hasBreak = false;
@@ -2019,7 +2032,7 @@ function slashSentenceCompute(sentence) {
     }
     var isWord = /^[A-Za-z0-9]/.test(token);
     if (breakAt[index]) out += " / ";
-    else if (out && !/\/ $/.test(out) && token !== "-" && !/-$/.test(out) && (isWord || !/^[,.!?;:)]$/.test(token))) out += " ";
+    else if (out && !/\/ $/.test(out) && token !== "-" && !/-$/.test(out) && !/[([]$/.test(out) && (isWord || !/^[,.!?;:)\]]$/.test(token))) out += " ";
     out += token;
   });
   return out.replace(/\s+\/\s+/g, " / ").replace(/\s+([,.!?;:])/g, "$1").replace(/[ ]{2,}/g, " ").trim();
@@ -2293,13 +2306,35 @@ function realignKorChunks(canonical, modelEng, modelKor) {
   return out;
 }
 
-function isValidKoreanChunk(text) {
+function isValidKoreanChunk(text, engChunk) {
   var clean = String(text == null ? "" : text).trim();
   if (!clean || clean === "undefined" || clean === "null" || clean === "번역 대기 중") return false;
   if (!/[가-힣]/.test(clean)) return false;
   if (clean.indexOf("&") >= 0 || /(?:^|\s)[/|\\]+(?:\s|$)/.test(clean) || /^[\W_]+$/.test(clean)) return false;
   var stripped = clean.replace(/[.,!?;:"'“”‘’()\[\]\s]+/g, "");
-  if (/^(을|를|이|가|은|는|의|에|로|와|과|도|만|외|그|그것|그것을|그것은|그것이|만든다|한다|이다|있다|없다)$/.test(stripped)) return false;
+  if (/^(을|를|이|가|은|는|의|에|로|와|과|도|만|외|그|그것|그것을|그것은|그것이|만든다|한다|이다|있다|없다|순서에서|순서로)$/.test(stripped)) return false;
+  var engRaw = String(engChunk == null ? "" : engChunk).trim();
+  if (engRaw) {
+    var engWords = engRaw.match(/[A-Za-z0-9]+(?:['’][A-Za-z0-9]+)*/g) || [];
+    var korHangul = clean.match(/[가-힣]/g) || [];
+    if (engWords.length >= 3 && korHangul.length < 2) return false;
+    if (engWords.length >= 5 && korHangul.length < 4) return false;
+    if (/\b(?:in\s+order\s+to|so\s+as\s+to)\b/i.test(engRaw) && clean.indexOf("순서") >= 0) return false;
+    var parenMatches = engRaw.match(/\(([^)]+)\)/g) || [];
+    for (var i = 0; i < parenMatches.length; i += 1) {
+      var pContent = parenMatches[i].slice(1, -1);
+      var pWords = pContent.match(/[A-Za-z]+/g) || [];
+      if (pWords.length >= 2 && clean.indexOf("(") < 0 && korHangul.length < engWords.length * 2) return false;
+      if (pContent.indexOf(",") >= 0 && clean.indexOf("(") >= 0 && clean.indexOf(")") >= 0) {
+        var engCommas = (pContent.match(/,/g) || []).length;
+        var korParenMatch = clean.match(/\(([^)]+)\)/);
+        if (korParenMatch) {
+          var korItems = korParenMatch[1].split(/[,·ㆍ/]|\s+및\s+|\s+와\s+|\s+과\s+/).map(function (b) { return b.trim(); }).filter(Boolean);
+          if (korItems.length < engCommas + 1) return false;
+        }
+      }
+    }
+  }
   return true;
 }
 
@@ -2307,17 +2342,17 @@ function fallbackKorChunk(engChunk, sentence, index, engChunks) {
   if (Array.isArray(engChunks) && engChunks.length > 1 && typeof index === "number") {
     var mapped = sentenceMappedChunks(sentence || engChunks.join(" "), engChunks);
     var candidate = sanitizeKoreanChunk(mapped[index] || "").replace(/(?:^|\s)&\s*/g, " 및 ").trim();
-    if (isValidKoreanChunk(candidate)) return candidate;
+    if (isValidKoreanChunk(candidate, engChunk)) return candidate;
   }
   var direct = sanitizeKoreanChunk(koreanChunk(engChunk)).replace(/(?:^|\s)&\s*/g, " 및 ").trim();
-  if (isValidKoreanChunk(direct)) return direct;
+  if (isValidKoreanChunk(direct, engChunk)) return direct;
   return direct && /[가-힣]/.test(direct) ? direct : "해석 확인 필요";
 }
 
 function korChunkOrWait(engChunk, korChunk, sentence, index, engChunks) {
   if (korChunk != null) {
     var text = postprocessKorChunk(engChunk, korChunk);
-    if (isValidKoreanChunk(text)) return text;
+    if (isValidKoreanChunk(text, engChunk)) return text;
   }
   return fallbackKorChunk(engChunk, sentence, index, engChunks);
 }
@@ -3056,10 +3091,14 @@ addPos("n", {
   visitor: "방문객", visitors: "방문객", tourist: "관광객", tourists: "관광객",
   tourism: "관광 산업", event: "행사", events: "행사들",
   profile: "위상", impact: "영향", factor: "요인", factors: "요인들",
-  sector: "부문", sectors: "부문", revenue: "수익", investment: "투자",
+  sector: "부문", sectors: "부문들", revenue: "수익", investment: "투자",
   destination: "방문지", destinations: "방문지", region: "지역", regions: "지역",
   infrastructure: "기반 시설", reputation: "평판",
-  initiative: "구상", initiatives: "추진 과제", authority: "당국", authorities: "당국"
+  initiative: "구상", initiatives: "추진 과제", authority: "당국", authorities: "당국",
+  travel: "여행", accommodation: "숙박", accommodations: "숙박 시설",
+  retail: "소매업", hospitality: "환대 산업", transportation: "교통",
+  spending: "지출", expenditure: "지출", consumption: "소비",
+  opportunity: "기회", opportunities: "기회들", advantage: "이점", advantages: "이점들"
 });
 
 addVerb("go", "가다", { p: "갔다", n: "간다", m: "갈", i: "가" });
@@ -3205,6 +3244,14 @@ addVerb("promote", "촉진하다", { p: "촉진했다", n: "촉진한다", m: "�
 addVerb("promotes", "촉진하다", { p: "촉진했다", n: "촉진한다", m: "촉진할", f: "present" });
 addVerb("enhance", "제고하다", { p: "제고했다", n: "제고한다", m: "제고할" });
 addVerb("enhances", "제고하다", { p: "제고했다", n: "제고한다", m: "제고할", f: "present" });
+addVerb("develop", "발전시키다", { p: "발전시켰다", n: "발전시킨다", m: "발전시킬" });
+addVerb("develops", "발전시키다", { p: "발전시켰다", n: "발전시킨다", m: "발전시킬", f: "present" });
+addVerb("developed", "발전시키다", { p: "발전시켰다", n: "발전시킨다", m: "발전시킬", f: "past", a: "발전된" });
+addVerb("expand", "확대하다", { p: "확대했다", n: "확대한다", m: "확대할" });
+addVerb("stimulate", "촉진하다", { p: "촉진했다", n: "촉진한다", m: "촉진할" });
+addVerb("encourage", "장려하다", { p: "장려했다", n: "장려한다", m: "장려할" });
+addVerb("drive", "견인하다", { p: "견인했다", n: "견인한다", m: "견인할" });
+addAdj("related", "관련되다", "관련");
 
 LEX.train = { pos: "n", key: "train", ko: "기차" };
 LEX.training = { pos: "v", key: "training", base: "훈련시키다", past: "훈련시켰다", present: "훈련시킨다", mod: "훈련시킬", form: "ing", ko: "" };
@@ -3220,6 +3267,8 @@ LEX.that = { pos: "det", key: "that", ko: "그" };
 if (LEX.stopped) LEX.stopped.pp = "멈춘";
 
 var PHRASES = [
+  { w: ["in", "order", "to"], pos: "prep", key: "in order to", particle: "기 위해" },
+  { w: ["so", "as", "to"], pos: "prep", key: "so as to", particle: "기 위해" },
   { w: ["in", "spite", "of"], pos: "prep", particle: "에도 불구하고" },
   { w: ["in", "front", "of"], pos: "prep", particle: "앞에" },
   { w: ["in", "search", "of"], pos: "prep", particle: "찾아" },
@@ -3437,12 +3486,12 @@ function particleFor(key, np) {
 }
 
 function tokenize(text) {
-  var re = /[A-Za-z]+(?:['’][A-Za-z]+)?|\d+|[.,!?;:]/g;
+  var re = /[A-Za-z]+(?:['’][A-Za-z]+)?|\d+|[.,!?;:()\[\]]/g;
   var out = [];
   var match;
   while ((match = re.exec(String(text || "")))) {
     var raw = match[0].replace(/[’‘]/g, "'");
-    if (/^[.,!?;:]$/.test(raw)) out.push({ key: raw, raw: raw, punct: true, pos: "punct" });
+    if (/^[.,!?;:()\[\]]$/.test(raw)) out.push({ key: raw, raw: raw, punct: true, pos: "punct" });
     else out.push({ key: raw.toLowerCase(), raw: raw, punct: false });
   }
   return out;
@@ -3532,12 +3581,49 @@ function readTitles(tokens, index) {
   };
 }
 
+function renderParenGroup(tokens) {
+  var items = [[]];
+  tokens.forEach(function (tok) {
+    if (!tok) return;
+    if (tok.punct && (tok.raw === "," || tok.raw === ";")) {
+      items.push([]);
+    } else if (!tok.punct) {
+      items[items.length - 1].push(tok);
+    }
+  });
+  var rendered = items.map(function (group) {
+    if (!group.length) return "";
+    var np = renderNP(group);
+    if (np) return np;
+    return group.map(function (t) { return glossWord(t.raw || t.key); }).filter(Boolean).join(" ");
+  }).filter(Boolean);
+  return rendered.length ? "(" + rendered.join(", ") + ")" : "";
+}
+
 function renderNP(tokens) {
   var out = [];
   var i;
   for (i = 0; i < tokens.length; i += 1) {
     var tok = tokens[i];
-    if (!tok || tok.punct) continue;
+    if (!tok) continue;
+    if (tok.punct) {
+      if (tok.raw === "(" || tok.raw === "[") {
+        var closeChar = tok.raw === "(" ? ")" : "]";
+        var innerTokens = [];
+        var p = i + 1;
+        while (p < tokens.length && !(tokens[p] && tokens[p].punct && tokens[p].raw === closeChar)) {
+          innerTokens.push(tokens[p]);
+          p += 1;
+        }
+        var parenKo = renderParenGroup(innerTokens);
+        if (parenKo) {
+          if (out.length) out[out.length - 1] = out[out.length - 1] + parenKo;
+          else out.push(parenKo);
+        }
+        i = p;
+      }
+      continue;
+    }
     if (TITLES[tok.key]) {
       var got = readTitles(tokens, i);
       if (got.text) out.push(got.text);
@@ -3565,7 +3651,7 @@ function renderNP(tokens) {
     if (tok.pos === "prep" && tokens[i + 1]) {
       var rest = [];
       var n = i + 1;
-      while (n < tokens.length && tokens[n] && !tokens[n].punct && tokens[n].pos !== "conj" && tokens[n].pos !== "v" && tokens[n].pos !== "be") {
+      while (n < tokens.length && tokens[n] && (!tokens[n].punct || tokens[n].raw === "(" || tokens[n].raw === ")" || tokens[n].raw === ",") && tokens[n].pos !== "conj" && tokens[n].pos !== "v" && tokens[n].pos !== "be") {
         rest.push(tokens[n]);
         n += 1;
       }
@@ -3654,9 +3740,16 @@ function peelAttribution(tokens) {
   return { main: main, attr: tokens.slice(i - 1, i + 1) };
 }
 
+function purposeFormOf(entry) {
+  if (!entry) return "";
+  var base = stemBase(entry);
+  if (!/다$/.test(base)) return (entry.ko || "") + "기 위해";
+  return base.slice(0, -1) + "기 위해";
+}
+
 function isPureInfinitive(tokens) {
   var words = contentTokens(tokens);
-  if (!(words[0] && words[0].key === "to" && words[1] && words[1].pos === "v")) return false;
+  if (!(words[0] && (words[0].key === "to" || words[0].key === "in order to" || words[0].key === "so as to") && words[1] && words[1].pos === "v")) return false;
   var peeled = peelAttribution(tokens);
   var body = contentTokens(peeled ? peeled.main : words);
   var i;
@@ -3668,13 +3761,48 @@ function isPureInfinitive(tokens) {
 
 function translateInfinitive(tokens) {
   var peeled = peelAttribution(tokens);
-  var body = contentTokens(peeled ? peeled.main : tokens);
-  var verb = body[1];
-  var obj = renderNP(body.slice(2));
-  var head = obj ? ((verb && (verb.key === "enter" || /들어가/.test(verb.base || ""))) ? obj + "에 " + modifierOf(verb) : objectParticle(obj) + " " + modifierOf(verb)) : modifierOf(verb);
+  var rawSlice = peeled ? peeled.main : tokens;
+  var words = contentTokens(rawSlice);
+  var leadTok = words[0];
+  var verb = words[1];
+  var isPurpose = leadTok && (leadTok.key === "in order to" || leadTok.key === "so as to");
+  var verbSeen = 0;
+  var objTokens = [];
+  rawSlice.forEach(function (tok) {
+    if (!tok) return;
+    if (!tok.punct && verbSeen < 2) {
+      verbSeen += 1;
+      return;
+    }
+    if (verbSeen >= 2) objTokens.push(tok);
+  });
+  var obj = renderNP(objTokens);
+  var verbRendered = isPurpose ? purposeFormOf(verb) : modifierOf(verb);
+  var head = obj
+    ? ((verb && (verb.key === "enter" || /들어가/.test(verb.base || "")))
+      ? obj + "에 " + verbRendered
+      : objectParticle(obj) + " " + verbRendered)
+    : verbRendered;
   if (!peeled) return head;
   var tail = translateClause(peeled.attr);
   return tail ? head + ", " + tail : head;
+}
+
+function splitMarks(tokens) {
+  var parts = [[]];
+  var parenDepth = 0;
+  tokens.forEach(function (tok) {
+    if (tok && tok.punct) {
+      if (tok.raw === "(" || tok.raw === "[") parenDepth += 1;
+      else if ((tok.raw === ")" || tok.raw === "]") && parenDepth > 0) parenDepth -= 1;
+      if (parenDepth === 0 && (tok.raw === "," || tok.raw === ":")) {
+        parts.push([]);
+        return;
+      }
+    }
+    parts[parts.length - 1].push(tok);
+  });
+  return parts.filter(function (part) { return contentTokens(part).length; });
 }
 
 function translatePrep(tokens) {
@@ -3682,6 +3810,16 @@ function translatePrep(tokens) {
   if (!words.length) return "";
   var prep = words[0];
   var rest = words.slice(1);
+  var rawRest = [];
+  var seenFirst = false;
+  (tokens || []).forEach(function (tok) {
+    if (!tok) return;
+    if (!seenFirst && !tok.punct) {
+      seenFirst = true;
+      return;
+    }
+    if (seenFirst) rawRest.push(tok);
+  });
   if (prep.key === "in" && rest[0] && rest[0].key === "how" && rest[1] && rest[1].key === "to" && rest[2] && rest[2].pos === "v") {
     return "어떻게 " + stemBase(rest[2]).replace(/다$/, "") + "는지에";
   }
@@ -3690,10 +3828,10 @@ function translatePrep(tokens) {
     return owned ? objectParticle(owned) + " " + ingOf(rest[0]) : ingOf(rest[0]);
   }
   if (prep.particle === "찾아") {
-    var sought = renderNP(rest);
+    var sought = renderNP(rawRest.length ? rawRest : rest);
     return sought ? objectParticle(sought) + " 찾아" : "찾아";
   }
-  var np = renderNP(rest);
+  var np = renderNP(rawRest.length ? rawRest : rest);
   if (!np) return prep.ko || "";
   return attachParticle(np, prep.particle || particleFor(prep.key, np));
 }
@@ -3757,17 +3895,22 @@ function nounOnly(conj, words, source) {
 }
 
 function translateClause(tokens, source) {
-  var words = contentTokens(tokens);
+  var rawTokens = (tokens || []).slice();
+  var words = contentTokens(rawTokens);
   if (!words.length) return "";
   var conj = "";
   if (words[0].pos === "conj") {
     conj = words[0].ko;
     words = words.slice(1);
+    while (rawTokens.length && rawTokens[0].punct) rawTokens.shift();
+    if (rawTokens.length && rawTokens[0].pos === "conj") rawTokens.shift();
   }
   var sub = "";
   if (words[0] && words[0].pos === "sub") {
     sub = words[0].key;
     words = words.slice(1);
+    while (rawTokens.length && rawTokens[0].punct) rawTokens.shift();
+    if (rawTokens.length && rawTokens[0].pos === "sub") rawTokens.shift();
   }
   if ((words[0] && (words[0].key === "who" || words[0].key === "which"))) {
     var relWords = words.slice(1);
@@ -3778,23 +3921,37 @@ function translateClause(tokens, source) {
     }
   }
   var vAt = verbIndex(words);
-  if (vAt < 0) return nounOnly(conj, words, source);
-  var before = words.slice(0, vAt);
-  var verb = words[vAt];
-  var after = words.slice(vAt + 1);
+  if (vAt < 0) return nounOnly(conj, rawTokens, source);
+  var rawVAt = verbIndex(rawTokens);
+  var before = rawVAt >= 0 ? rawTokens.slice(0, rawVAt) : words.slice(0, vAt);
+  var verb = rawVAt >= 0 ? rawTokens[rawVAt] : words[vAt];
+  var after = rawVAt >= 0 ? rawTokens.slice(rawVAt + 1) : words.slice(vAt + 1);
   var front = [];
   var pre = [];
   var subject = [];
   var modals = [];
+  var parenDepth = 0;
   before.forEach(function (tok) {
+    if (!tok) return;
+    if (tok.punct) {
+      if (tok.raw === "(" || tok.raw === "[") parenDepth += 1;
+      else if ((tok.raw === ")" || tok.raw === "]") && parenDepth > 0) parenDepth -= 1;
+      subject.push(tok);
+      return;
+    }
     if (tok.key === "not") return;
     if (tok.pos === "modal") { modals.push(tok.key === "cannot" ? "can" : tok.key); return; }
-    if (tok.pos === "disc") { if (tok.ko) front.push(tok.ko); return; }
-    if (tok.pos === "adv") { if (tok.ko) pre.push(tok.ko); return; }
+    if (tok.pos === "disc" && parenDepth === 0) { if (tok.ko) front.push(tok.ko); return; }
+    if (tok.pos === "adv" && parenDepth === 0) { if (tok.ko) pre.push(tok.ko); return; }
     subject.push(tok);
   });
   var obj = [];
   after.forEach(function (tok, index) {
+    if (!tok) return;
+    if (tok.punct) {
+      obj.push(tok);
+      return;
+    }
     var rest = after.slice(index + 1).some(function (item) { return item && !item.punct && item.pos !== "adv" && item.pos !== "disc"; });
     if (!rest && (tok.pos === "adv" || tok.pos === "disc")) {
       if (tok.pos === "disc" && tok.ko) front.push(tok.ko);
@@ -3865,15 +4022,6 @@ function hasFiniteAfterPrep(tokens) {
     if (words[i].pos === "v" && words[i].form !== "ing") return true;
   }
   return false;
-}
-
-function splitMarks(tokens) {
-  var parts = [[]];
-  tokens.forEach(function (tok) {
-    if (tok && tok.punct && (tok.raw === "," || tok.raw === ":")) parts.push([]);
-    else parts[parts.length - 1].push(tok);
-  });
-  return parts.filter(function (part) { return contentTokens(part).length; });
 }
 
 function pastAttr(entry) {
@@ -4595,7 +4743,9 @@ function normalizeTranslatePayload(data, rawPassage) {
     var rawKorList = asArray(item.korChunks);
     if (!rawKorList.length) rawKorList = asArray(item.literal_chunks);
     var rawLengthMatch = rawKorList.length === engChunks.length;
-    var rawValid = rawLengthMatch && rawKorList.every(isValidKoreanChunk);
+    var rawValid = rawLengthMatch && rawKorList.every(function (kPart, kIdx) {
+      return isValidKoreanChunk(postprocessKorChunk(engChunks[kIdx] || "", kPart), engChunks[kIdx] || "");
+    });
     var fullKor = String(item.fullKor || item.full_kor || item.translation || "").trim();
     var korChunks = alignKorToEng(engChunks, rawKorList, fullKor, original);
     if (!original) original = engChunks.join(" ");
@@ -4616,18 +4766,54 @@ function normalizeTranslatePayload(data, rawPassage) {
   };
 }
 
+function sentenceIsReady(item) {
+  if (!item || typeof item !== "object") return false;
+  var eng = asArray(item.engChunks);
+  var kor = asArray(item.korChunks);
+  if (!eng.length || eng.length !== kor.length) return false;
+  if (item.rawValid === false) return false;
+  return eng.every(function (part, index) {
+    return String(part || "").trim() && isValidKoreanChunk(kor[index], part);
+  });
+}
+
 function translationIsReady(data) {
   var sentences = asArray(data && data.sentences);
   if (!sentences.length) return false;
-  return sentences.every(function (item) {
-    var eng = asArray(item && item.engChunks);
-    var kor = asArray(item && item.korChunks);
-    if (!eng.length || eng.length !== kor.length) return false;
-    if (item && item.rawValid === false) return false;
-    return eng.every(function (part, index) {
-      return String(part || "").trim() && isValidKoreanChunk(kor[index]);
-    });
-  });
+  return sentences.every(sentenceIsReady);
+}
+
+async function retryIncompleteSentences(data, settings, system, info, temperature, signal, schema) {
+  var sentences = asArray(data && data.sentences);
+  if (!sentences.length) return data;
+  for (var i = 0; i < sentences.length; i += 1) {
+    if (signal && signal.aborted) break;
+    var row = sentences[i];
+    if (sentenceIsReady(row)) continue;
+    var targetSentence = String(row && row.original || asArray(row && row.engChunks).join(" ") || "").trim();
+    if (!targetSentence) continue;
+    console.warn("누락/불량 의심 문장 개별 재요청 (Sentence Retry):", i + 1, targetSentence);
+    var singlePrompt = buildUserPrompt(info.instruction, targetSentence, false);
+    try {
+      var retryRes;
+      if (settings.fromEnv) {
+        retryRes = await askGeminiFromEnv(system, singlePrompt, null, temperature, signal, schema);
+      } else if (settings.provider === "gemini") {
+        retryRes = await askGemini(settings, system, singlePrompt, null, temperature, signal, schema);
+      } else {
+        retryRes = await askModel(settings, system, singlePrompt, null, temperature, signal);
+      }
+      var retryParsed = normalizeTranslatePayload(parseModelJson(retryRes.text), targetSentence);
+      var replacement = asArray(retryParsed && retryParsed.sentences)[0];
+      if (replacement) {
+        sentences[i] = replacement;
+      }
+    } catch (retryErr) {
+      if (retryErr && retryErr.name === "AbortError") throw retryErr;
+      console.warn("문장 개별 재요청 실패, 로컬 방어 번역 유지:", retryErr);
+    }
+  }
+  return data;
 }
 
 function waitForTurn(ms, signal) {
@@ -4716,6 +4902,9 @@ async function runTask(task) {
         if (task === "summary") parsed = normalizeSummaryPayload(parsed);
         if (task === "translate") {
           parsed = normalizeTranslatePayload(parsed, useText ? passage : "");
+          if (parsed && asArray(parsed.sentences).length && !translationIsReady(parsed)) {
+            parsed = await retryIncompleteSentences(parsed, settings, system, info, temperature, controller.signal, schema);
+          }
           if (parsed && asArray(parsed.sentences).length) lastCandidate = parsed;
         }
         if (task !== "translate" || translationIsReady(parsed)) break;

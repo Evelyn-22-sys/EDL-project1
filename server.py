@@ -38,16 +38,18 @@ HEALTHCHECK_SAMPLE_CHUNKS = [
 MAX_BODY = 12 * 1024 * 1024
 SYSTEM_INSTRUCTION = """당신은 영어 지문의 문맥과 구문 구조를 파악하여 최고 수준의 정밀한 직독직해(Chunk-based Direct Reading)를 생성하는 학술·시사 전문 번역 엔진입니다.
 단순 직역을 배제하고, 해당 지문의 학술적/전문적 맥락(Academic/Contextual Context)을 완벽히 반영하여 각 청크의 수식 관계와 논리적 디테일을 살린 고급 한국어 번역을 수행할 것.
+원문 청크(engChunks)에 포함된 명사, 동사, 형용사, 부사, 전치사구, 괄호 ( ... ) 내 세부 항목 및 접속·수식 요소를 임의로 생략하거나 축약하지 말고, 각 청크의 모든 의미 요소를 빠짐없이 한국어 청크(korChunks)에 반영할 것.
 청크 단위로 쪼개서 개별 단어를 기계적으로 번역하지 말고, 반드시 아래 3단계 파이프라인을 엄격히 수행하십시오.
 
 [1단계: 전체 문장 통번역 선행 및 고급 문맥 인식 (Pre-translation & Academic Contextualization)]
 - 슬래시(/)로 나뉜 청크를 개별적으로 번역하기 전에, 지문 전체의 학술적·시사적·문학적 어조(Register)와 5형식/복합 수식어구 구조를 파악하여 원어민 수준의 정교하고 자연스러운 한국어 통번역(`fullKor`)을 먼저 완성하십시오.
-- `potential`(잠재적인), `inbound`(해외 유입/방한·방문), `high-profile`(세간의 이목을 끄는/주목도가 높은), `coupled with`(~와 맞물려/~와 결합하여), `culturtainment`(컬처테인먼트) 등 학술·시사 어휘와 복합 수식어의 세부 뉘앙스를 누락 없이 정확히 살리십시오.
+- `potential`(잠재적인), `inbound`(해외 유입/방한·방문), `high-profile`(세간의 이목을 끄는/주목도가 높은), `coupled with`(~와 맞물려/~와 결합하여), `in order to V`(~하기 위해), `culturtainment`(컬처테인먼트) 등 관용구·구동사·분사구문과 학술·시사 어휘의 세부 뉘앙스를 누락 없이 정확히 살리십시오.
 
-[2단계: 토큰 간 종속성 및 수식어구 정합성 유지 (Dependency & Modifier Alignment)]
-- 1단계에서 완성된 `fullKor`를 바탕으로, 슬래시(/)로 분할된 영어 의미 단위 청크(`engChunks`)의 개수와 구조에 정확히 1:1로 대응하는 한국어 의미 조각 배열(`korChunks`)을 생성하십시오.
-- `A potential increase / in inbound visitor numbers / coupled with...`처럼 명사를 수식하는 전치사구(`in ~`, `of ~`, `for ~`) 및 분사구문(`coupled with ~`, `driven by ~`, `resulting in ~`) 구조에서, 수식받는 피수식어와의 의미적 연결성이 끊기지 않도록 자연스러운 한국어 조사·연결어미(`~에서의`, `~의`, `~와 맞물려`, `~로 인해`)와 밀도 있는 어휘로 매핑하여 `engChunks`와 `korChunks` 간의 의미 밀도(Semantic Density)를 최적화하십시오.
-- 절대 기계적인 단어별 직역(word-by-word mapping)이나 어색한 형태소 쪼개기(예: `inbound` -> `'안에'`, `it` -> `'그것'`, `of` -> `'의'`, `and` -> `'&'`)를 하지 마십시오.
+[2단계: 단어·구문 생략 금지(Zero-Omission) 및 청크 1:1 정밀 배분 (Context-Aware Chunk Alignment)]
+- 1단계에서 완성된 `fullKor`를 바탕으로, 슬래시(/)로 분할된 영어 의미 단위 청크(`engChunks`)의 개수와 구조에 정확히 1:1 인덱스로 대응하는 한국어 의미 조각 배열(`korChunks`)을 생성하십시오.
+- **괄호 및 나열 요소 생략 절대 금지**: 원문 청크에 `(travel, accommodation, retail)`이나 대시(`— ... —`), 쉼표 나열 항목이 포함되어 있으면, 단 하나의 항목도 생략·축약하지 말고 `(여행, 숙박, 소매업)`처럼 괄호와 내부 세부 항목을 모두 한국어 청크에 그대로 보존하여 번역하십시오.
+- **관용구·구동사·분사구문 정밀 번역**: `in order to develop`을 `'순서에서'`처럼 단어 단위로 오역하거나 동사(`develop`)를 누락하지 말고 반드시 `'발전시키기 위해'`처럼 목적·의미가 완결된 표현으로 번역하십시오.
+- `A potential increase / in inbound visitor numbers / coupled with...`처럼 명사를 수식하는 전치사구 및 분사구문 구조에서, 수식받는 피수식어와의 의미적 연결성이 끊기지 않도록 자연스러운 한국어 조사·연결어미(`~에서의`, `~의`, `~와 맞물려`)와 밀도 있는 어휘로 매핑하여 `engChunks`와 `korChunks` 간의 의미 밀도(Semantic Density)를 최적화하십시오.
 - 각 `korChunks` 원소는 반드시 독립된 의미 호흡을 가진 자연스러운 한국어 구(Phrase)/어절 단위여야 하며, 조사 한 글자(`를`, `의`, `외`, `에` 등)나 특수기호(`&`, `/`)만 단독 청크로 남기지 마십시오.
 
 [3단계: Few-shot 표준 예시 및 JSON 스키마 엄수]
@@ -56,10 +58,10 @@ SYSTEM_INSTRUCTION = """당신은 영어 지문의 문맥과 구문 구조를 �
   입력 engChunks: ["The economic benefit", "of culturtainment", "makes it attractive", "to politicians", "and policy makers alike."]
   출력:
   {"fullKor":"컬처테인먼트의 경제적 이득은 정치인들과 정책 입안자들 모두에게 그것을 매력적인 요소로 만든다.","engChunks":["The economic benefit","of culturtainment","makes it attractive","to politicians","and policy makers alike."],"korChunks":["경제적 이득은","컬처테인먼트가 창출하는","그것을 매력적인 요소로 만든다","정치인들에게","그리고 정책 입안자들 모두에게도 마찬가지로."]}
-- Few-shot 예시 2 (전치사구 후치 수식 및 과거분사구 결합 구문):
-  입력 engChunks: ["A potential increase", "in inbound visitor numbers", "coupled with high-profile events", "can boost the local economy."]
+- Few-shot 예시 2 (괄호 내 세부 항목 보존 및 관용구/분사구문 정밀 매핑):
+  입력 engChunks: ["A potential increase", "in inbound visitor numbers", "coupled with high-profile events", "can boost related sectors (travel, accommodation, retail)", "in order to develop the local economy."]
   출력:
-  {"fullKor":"주목도 높은 대형 행사들과 맞물린 해외 유입 방문객 수의 잠재적 증가는 지역 경제를 활성화할 수 있다.","engChunks":["A potential increase","in inbound visitor numbers","coupled with high-profile events","can boost the local economy."],"korChunks":["잠재적인 증가는","해외 유입 방문객 수의","주목도 높은 행사들과 맞물려","지역 경제를 활성화할 수 있다."]}"""
+  {"fullKor":"주목도 높은 대형 행사들과 맞물린 해외 유입 방문객 수의 잠재적 증가는 지역 경제를 발전시키기 위해 관련 부문들(여행, 숙박, 소매업)을 활성화할 수 있다.","engChunks":["A potential increase","in inbound visitor numbers","coupled with high-profile events","can boost related sectors (travel, accommodation, retail)","in order to develop the local economy."],"korChunks":["잠재적인 증가는","해외 유입 방문객 수에서의","주목도 높은 행사들과 맞물려","관련 부문들(여행, 숙박, 소매업)을 활성화할 수 있다","지역 경제를 발전시키기 위해."]}"""
 
 TRANSLATE_RESPONSE_SCHEMA = {
     "type": "object",
@@ -615,7 +617,7 @@ def read_gemini_payload(data):
     return text, tokens
 
 
-def is_valid_kor_chunk(text):
+def is_valid_kor_chunk(text, eng_chunk=""):
     clean = str(text or "").strip()
     if not clean or clean in ("undefined", "null", "번역 대기 중"):
         return False
@@ -626,8 +628,32 @@ def is_valid_kor_chunk(text):
     stripped = re.sub(r"[.,!?;:\"'“”‘’()\[\]\s]+", "", clean)
     if len(stripped) <= 1 and stripped in ("을", "를", "이", "가", "은", "는", "의", "에", "로", "와", "과", "도", "만", "외", "그"):
         return False
-    if stripped in ("그것", "그것을", "그것은", "그것이", "만든다", "한다", "이다", "있다", "없다"):
+    if stripped in ("그것", "그것을", "그것은", "그것이", "만든다", "한다", "이다", "있다", "없다", "순서에서", "순서로"):
         return False
+    eng_raw = str(eng_chunk or "").strip()
+    if eng_raw:
+        eng_words = re.findall(r"[A-Za-z0-9]+(?:['’][A-Za-z0-9]+)*", eng_raw)
+        kor_hangul = re.findall(r"[가-힣]", clean)
+        if len(eng_words) >= 3 and len(kor_hangul) < 2:
+            return False
+        if len(eng_words) >= 5 and len(kor_hangul) < 4:
+            return False
+        if re.search(r"\b(?:in\s+order\s+to|so\s+as\s+to)\b", eng_raw, re.I) and "순서" in clean:
+            return False
+        paren_matches = re.findall(r"\(([^)]+)\)", eng_raw)
+        for p_content in paren_matches:
+            p_words = re.findall(r"[A-Za-z]+", p_content)
+            if len(p_words) >= 2:
+                if "(" not in clean and len(kor_hangul) < len(eng_words) * 2:
+                    return False
+            if "," in p_content and "(" in clean and ")" in clean:
+                eng_commas = p_content.count(",")
+                kor_parens = re.findall(r"\(([^)]+)\)", clean)
+                if kor_parens:
+                    kor_inner = " ".join(kor_parens)
+                    kor_items = [bit.strip() for bit in re.split(r"[,·ㆍ/]|(?:\s+및\s+)|(?:\s+와\s+)|(?:\s+과\s+)", kor_inner) if bit.strip()]
+                    if len(kor_items) < eng_commas + 1:
+                        return False
     return True
 
 
@@ -641,8 +667,8 @@ def assert_chunk_schema_consistency(eng, kor, full_kor=""):
     for idx, (e_part, k_part) in enumerate(zip(eng, kor)):
         if not str(e_part or "").strip():
             raise AssertionError(f"Empty engChunk at index {idx}")
-        if not is_valid_kor_chunk(k_part):
-            raise AssertionError(f"Invalid korChunk at index {idx}: {k_part!r}")
+        if not is_valid_kor_chunk(k_part, e_part):
+            raise AssertionError(f"Invalid or omitted korChunk at index {idx} (eng={e_part!r}): {k_part!r}")
 
 
 def response_is_complete(text, kind):
@@ -796,6 +822,10 @@ def postprocess_korean_chunk(eng_chunk, kor_chunk):
         text = text.replace("높은 프로필", "주목도 높은").replace("높은 인지도", "주목도 높은")
     if "coupled with" in eng_low and ("연결된" in text or "짝지어진" in text):
         text = text.replace("연결된", "맞물려").replace("짝지어진", "맞물려")
+    if "in order to" in eng_low and "순서" in text:
+        text = re.sub(r"순서(?:에서|로|에)?", "", text).strip()
+        if text and not text.endswith("위해"):
+            text = (text + "기 위해") if text.endswith("하") else (text + " 위해")
     return re.sub(r"\s+", " ", text).strip()
 
 
