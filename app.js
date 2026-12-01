@@ -85,13 +85,16 @@ var TASKS = {
   transform: {
     kicker: "04  ITEM WRITING",
     title: "변형 문제",
-    loading: "수능·모의고사 표준 빈칸 추론 · 순서 배열 · 주제문 찾기 3종 세트를 출제하고 있습니다.",
+    loading: "수능·모의고사 표준 빈칸 추론 · 순서 배열 · 주제문 찾기 3종 세트와 본문 근거 해설을 작성하고 있습니다.",
     instruction: [
       "지문 내용만으로 대한민국 대학수학능력시험(CSAT) 및 전국연합학력평가(모의고사) 표준 형식의 영어 변형 문제 **3종 고유 유형 세트**를 출제하세요.",
       "[유형 중복 금지 규칙]: 동일 유형(questionType)을 절대 중복 출제하지 말고, 반드시 ① blank(빈칸 추론 1문항), ② ordering(글의 순서 배열 1문항), ③ topic_sentence(주제문 찾기 1문항) 총 3문항을 중복 없이 1문항씩 출제하세요.",
       "[고난도 빈칸 추론 규칙]: The ________ benefit처럼 단일 단어 삽입이나 원문 단어 단순 재배열을 절대 금지합니다. 지문의 핵심 논지·인과·대조·추상적 함의가 담긴 핵심 명사구/동사구/절 구간(최소 3단어 이상)을 ________ 로 빈칸 처리하고, 5개 보기는 모두 품사·시제·수 일치가 통일된 구/절 단위의 그럴듯한 오답(Plausible Distractors)으로 구성하세요.",
+      "[본문 기반 심층 해설(Extractive Evidence Grounding) 강제 규칙]:",
+      "- '앞 문장들이 전개한 논리적 흐름을 종합할 때', '나머지 선지들은 논리 방향을 반대로 뒤집거나' 같은 추상적·범용적 템플릿 문구를 절대 사용하지 마십시오.",
+      "- 각 문항의 explanation 객체는 반드시 ① passageClues(입력 지문에서 글자 하나 바꾸지 않고 직접 인용한 영어 원문 quote + 한국어 해석 translation + 문맥적 역할 analysis 1~2개 이상), ② stepByStepReasoning(인용 단서와 정답을 구체적으로 연결하는 2~4단계 논리 해설), ③ distractorAnalysis(1번~5번 모든 선지에 대한 한국어 해석 choiceTranslation, 판정 태그 verdictTag, 본문 근거 기반의 1:1 정오답 이유 reason)으로 구조화하여 작성하십시오.",
       "JSON 형식:",
-      '{"transcript":"","gradeLevel":"G3","gradeLabel":"고3 · 수능 실전","blank":{"questionType":"blank","instruction":"[G3 빈칸 추론] 다음 빈칸에 들어갈 말로 가장 적절한 것을 고르시오.","passage":"핵심 명사구/절/논리적 결론 구간 한 곳만 ________ 처리한 지문","options":["구/절 선지 1","구/절 선지 2","구/절 선지 3","구/절 선지 4","구/절 선지 5"],"answer":3,"clue":"정답 도출 근거 단서","explanation":"① 핵심 논지 ② 빈칸 추론 근거 ③ 매력적 오답 함정 분석"},"ordering":{"questionType":"ordering","instruction":"[G3 순서 배열] 주어진 글 다음에 이어질 글의 순서로 가장 적절한 것을 고르시오.","intro":"도입 단락/문장","sentences":[{"label":"A","text":"단락 A"},{"label":"B","text":"단락 B"},{"label":"C","text":"단락 C"}],"options":["(A)-(C)-(B)","(B)-(A)-(C)","(B)-(C)-(A)","(C)-(A)-(B)","(C)-(B)-(A)"],"answer":2,"clue":"연결어·지시어·대명사 등 단락 간 응집성 단서","explanation":"도입 글 이후 단락 간 연결 고리와 정답 순서의 논리적 해설"},"topic_sentence":{"questionType":"topic_sentence","instruction":"[G3 주제문 찾기] 다음 글의 핵심 주장을 가장 잘 나타내는 주제문(Topic Sentence)으로 가장 적절한 것을 고르시오.","passage":"지문 원문 전체","logicStructure":"현상 제시 → 원인/효과 분석 → 핵심 결론","options":["완결된 영어 주제문 선지 1","완결된 영어 주제문 선지 2","완결된 영어 주제문 선지 3","완결된 영어 주제문 선지 4","완결된 영어 주제문 선지 5"],"answer":4,"clue":"주제문을 뒷받침하는 지문 내 핵심 근거","explanation":"논리적 전개 구조에 따른 정답 주제문 도출 근거와 오답 분석"}}',
+      '{"transcript":"","gradeLevel":"G3","gradeLabel":"고3 · 수능 실전","blank":{"questionType":"blank","instruction":"[G3 빈칸 추론] 다음 빈칸에 들어갈 말로 가장 적절한 것을 고르시오.","passage":"핵심 명사구/절/논리적 결론 구간 한 곳만 ________ 처리한 지문","options":["구/절 선지 1","구/절 선지 2","구/절 선지 3","구/절 선지 4","구/절 선지 5"],"answer":3,"clue":"핵심 단서 요약","explanation":{"passageClues":[{"quote":"원문 그대로 인용한 영어 근거 구절","translation":"인용 구절의 한국어 해석","analysis":"해당 구절의 인과·대조·재진술 역할 분석"}],"stepByStepReasoning":["1단계: ...","2단계: ..."],"distractorAnalysis":[{"choiceNumber":1,"choiceTranslation":"선지 1 해석","isCorrect":false,"verdictTag":"본문 미언급","reason":"본문 내용과 어긋나는 구체적 근거"},{"choiceNumber":2,"choiceTranslation":"선지 2 해석","isCorrect":false,"verdictTag":"인과 역전","reason":"..."},{"choiceNumber":3,"choiceTranslation":"선지 3 해석","isCorrect":true,"verdictTag":"정답","reason":"..."},{"choiceNumber":4,"choiceTranslation":"선지 4 해석","isCorrect":false,"verdictTag":"범위 이탈","reason":"..."},{"choiceNumber":5,"choiceTranslation":"선지 5 해석","isCorrect":false,"verdictTag":"논리 왜곡","reason":"..."}]}},"ordering":{"questionType":"ordering","instruction":"[G3 순서 배열] 주어진 글 다음에 이어질 글의 순서로 가장 적절한 것을 고르시오.","intro":"도입 단락/문장","sentences":[{"label":"A","text":"단락 A"},{"label":"B","text":"단락 B"},{"label":"C","text":"단락 C"}],"options":["(A)-(C)-(B)","(B)-(A)-(C)","(B)-(C)-(A)","(C)-(A)-(B)","(C)-(B)-(A)"],"answer":2,"clue":"연결어·지시어 고리 요약","explanation":{"passageClues":[{"quote":"원문 그대로 인용한 연결 단서 구절","translation":"한국어 해석","analysis":"지시어·연결어 기능 분석"}],"stepByStepReasoning":["1단계: ...","2단계: ..."],"distractorAnalysis":[{"choiceNumber":1,"choiceTranslation":"(A)-(C)-(B) 흐름 요약","isCorrect":false,"verdictTag":"연결 고리 단절","reason":"..."},{"choiceNumber":2,"choiceTranslation":"(B)-(A)-(C) 흐름 요약","isCorrect":true,"verdictTag":"정답","reason":"..."},{"choiceNumber":3,"choiceTranslation":"...","isCorrect":false,"verdictTag":"순서 오류","reason":"..."},{"choiceNumber":4,"choiceTranslation":"...","isCorrect":false,"verdictTag":"지시어 불일치","reason":"..."},{"choiceNumber":5,"choiceTranslation":"...","isCorrect":false,"verdictTag":"인과 단절","reason":"..."}]}},"topic_sentence":{"questionType":"topic_sentence","instruction":"[G3 주제문 찾기] 다음 글의 핵심 주장을 가장 잘 나타내는 주제문(Topic Sentence)으로 가장 적절한 것을 고르시오.","passage":"지문 원문 전체","logicStructure":"현상 제시 → 원인/효과 분석 → 핵심 결론","options":["완결된 영어 주제문 선지 1","완결된 영어 주제문 선지 2","완결된 영어 주제문 선지 3","완결된 영어 주제문 선지 4","완결된 영어 주제문 선지 5"],"answer":4,"clue":"주제문 핵심 근거 요약","explanation":{"passageClues":[{"quote":"원문 그대로 인용한 핵심 주장 구절","translation":"한국어 해석","analysis":"전체 주제와의 연결 분석"}],"stepByStepReasoning":["1단계: ...","2단계: ..."],"distractorAnalysis":[{"choiceNumber":1,"choiceTranslation":"선지 1 해석","isCorrect":false,"verdictTag":"지엽적 세부","reason":"..."},{"choiceNumber":2,"choiceTranslation":"선지 2 해석","isCorrect":false,"verdictTag":"범위 이탈","reason":"..."},{"choiceNumber":3,"choiceTranslation":"선지 3 해석","isCorrect":false,"verdictTag":"인과 역전","reason":"..."},{"choiceNumber":4,"choiceTranslation":"선지 4 해석","isCorrect":true,"verdictTag":"정답","reason":"..."},{"choiceNumber":5,"choiceTranslation":"선지 5 해석","isCorrect":false,"verdictTag":"본문 미언급","reason":"..."}]}}}',
       "answer는 1부터 5까지의 정수(①~⑤)이고, 그 번호의 보기가 실제로 정답이어야 합니다.",
       "ordering.sentences는 정답 순서(A-B-C)가 아니라 반드시 순서를 섞은 A, B, C 단락 블록이며, 정답 배열은 options와 answer로만 표현합니다."
     ].join("\n")
@@ -137,6 +140,43 @@ var GRADE_LEVELS = {
 
 var TRANSFORM_QUESTION_TYPES = ["blank", "ordering", "topic_sentence"];
 
+var EXPLANATION_SCHEMA = {
+  type: "object",
+  properties: {
+    passageClues: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          quote: { type: "string" },
+          translation: { type: "string" },
+          analysis: { type: "string" }
+        },
+        required: ["quote", "translation", "analysis"]
+      }
+    },
+    stepByStepReasoning: {
+      type: "array",
+      items: { type: "string" }
+    },
+    distractorAnalysis: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          choiceNumber: { type: "integer" },
+          choiceTranslation: { type: "string" },
+          isCorrect: { type: "boolean" },
+          verdictTag: { type: "string" },
+          reason: { type: "string" }
+        },
+        required: ["choiceNumber", "choiceTranslation", "isCorrect", "verdictTag", "reason"]
+      }
+    }
+  },
+  required: ["passageClues", "stepByStepReasoning", "distractorAnalysis"]
+};
+
 var TRANSFORM_SCHEMA = {
   type: "object",
   properties: {
@@ -152,7 +192,7 @@ var TRANSFORM_SCHEMA = {
         options: { type: "array", items: { type: "string" } },
         answer: { type: "integer" },
         clue: { type: "string" },
-        explanation: { type: "string" }
+        explanation: EXPLANATION_SCHEMA
       },
       required: ["questionType", "instruction", "passage", "options", "answer", "clue", "explanation"]
     },
@@ -176,7 +216,7 @@ var TRANSFORM_SCHEMA = {
         options: { type: "array", items: { type: "string" } },
         answer: { type: "integer" },
         clue: { type: "string" },
-        explanation: { type: "string" }
+        explanation: EXPLANATION_SCHEMA
       },
       required: ["questionType", "instruction", "intro", "sentences", "options", "answer", "clue", "explanation"]
     },
@@ -190,7 +230,7 @@ var TRANSFORM_SCHEMA = {
         options: { type: "array", items: { type: "string" } },
         answer: { type: "integer" },
         clue: { type: "string" },
-        explanation: { type: "string" }
+        explanation: EXPLANATION_SCHEMA
       },
       required: ["questionType", "instruction", "passage", "logicStructure", "options", "answer", "clue", "explanation"]
     }
@@ -202,14 +242,15 @@ function buildTransformSystemPrompt(gradeCode) {
   var profile = GRADE_LEVELS[gradeCode] || GRADE_LEVELS.G3;
   var minWords = profile.code === "G1" ? "3~6단어" : profile.code === "G2" ? "4~8단어" : "5~10단어";
   return [
-    "당신은 대한민국 대학수학능력시험(CSAT) 및 전국연합학력평가(모의고사) 영어 영역 출제위원입니다.",
+    "당신은 대한민국 대학수학능력시험(CSAT) 및 전국연합학력평가(모의고사) 영어 영역 출제위원이자 자기주도학습 심층 해설 집필자입니다.",
     "학생이 제공한 영어 지문을 분석하여 [" + profile.badge + "] 기준에 맞춘 **3종 고유 유형 세트(중복 없음)**를 JSON 객체로만 출제하십시오:",
     "① blank (고난도 빈칸 추론 1문항), ② ordering (글의 순서 배열 1문항), ③ topic_sentence (주제문 찾기 1문항).",
     "동일 유형(questionType)을 중복 생성하는 것을 엄격히 금지합니다.",
     profile.promptSpec,
     "[고난도 빈칸 추론 제약]: 단일 단어 삽입(예: The ________ benefit)이나 원문 단어 단순 재배열을 엄격히 금지합니다. 지문의 핵심 논지·인과·대조·추상적 함의 구간(" + minWords + " 이상의 핵심 명사구/동사구/절) 한 곳만 ________ 로 표시하고, 5개 선지는 모두 품사·시제·수 일치가 통일된 구/절 단위의 그럴듯한 오답(Plausible Distractors)으로 구성하십시오.",
     "[순서 배열 제약]: ordering.sentences는 (A), (B), (C) 3개 단락 블록이며 반드시 원래 순서를 섞어서 배치하고 options 5개 중 정답 번호(1~5)를 answer에 넣으십시오.",
-    "[주제문 찾기 제약]: topic_sentence는 지문 전체의 핵심 주장과 중심 생각을 포괄하는 완결된 영어 주제문 선지 5개(정답 1개 + 지엽적/과잉일반화/왜곡/무관 오답 4개), 논리적 전개 구조(logicStructure), 근거 단서(clue), 한국어 해설(explanation)을 포함하십시오."
+    "[주제문 찾기 제약]: topic_sentence는 지문 전체의 핵심 주장과 중심 생각을 포괄하는 완결된 영어 주제문 선지 5개(정답 1개 + 지엽적/과잉일반화/왜곡/무관 오답 4개), 논리적 전개 구조(logicStructure)를 포함하십시오.",
+    "[추상적 템플릿 해설 금지 및 본문 근거 인용 강제]: '앞 문장들이 전개한 논리적 흐름을 종합할 때', '나머지 선지들은 논리 방향을 반대로 뒤집거나' 같은 범용적 문구를 절대 금지합니다. 모든 문항의 explanation은 ① passageClues(원문 지문에서 그대로 직접 인용한 영어 구절 quote + 한국어 해석 translation + 논리적 역할 analysis 1~2개 이상, 환각 금지), ② stepByStepReasoning(2~4단계 구체적 정답 도출 논리), ③ distractorAnalysis(1~5번 모든 선지에 대한 해석 choiceTranslation + 판정 태그 verdictTag + 본문 내용 기반 1:1 정오답 근거 reason)으로 구조화하십시오."
   ].join("\n");
 }
 
@@ -1605,6 +1646,7 @@ async function askGeminiFromEnv(system, userText, image, temperature, signal, sc
           task: extra.task || selectedTask,
           gradeLevel: extra.gradeLevel || selectedGradeLevel,
           difficulty: extra.gradeLevel || selectedGradeLevel,
+          passage: extra.passage || "",
           system: system,
           user: userText,
           temperature: temperature,
@@ -1866,6 +1908,81 @@ function renderBlankPassage(passage) {
   return textBlock(passage).replace(/_{3,}|\[blank\]/gi, '<span class="blank-slot">________</span>');
 }
 
+function renderExplanationHtml(explanation, fallbackClue) {
+  if (explanation && typeof explanation === "object" && !Array.isArray(explanation)) {
+    var clues = asArray(explanation.passageClues).filter(function (c) {
+      return c && (c.quote || c.translation || c.analysis);
+    });
+    var steps = asArray(explanation.stepByStepReasoning).map(function (s) {
+      return String(s || "").trim();
+    }).filter(Boolean);
+    var distractors = asArray(explanation.distractorAnalysis).filter(function (d) {
+      return d && d.choiceNumber;
+    }).slice().sort(function (a, b) {
+      return Number(a.choiceNumber) - Number(b.choiceNumber);
+    });
+    var sections = [];
+    if (clues.length) {
+      var clueCards = clues.map(function (c) {
+        return ''
+          + '<div class="exp-clue-card">'
+          + (c.quote ? '<p class="exp-quote">“' + textBlock(c.quote) + '”</p>' : "")
+          + (c.translation ? '<p class="exp-translation">→ ' + textBlock(c.translation) + "</p>" : "")
+          + (c.analysis ? '<p class="exp-analysis">' + textBlock(c.analysis) + "</p>" : "")
+          + "</div>";
+      }).join("");
+      sections.push(
+        '<div class="exp-section">'
+        + '<p class="exp-heading">1. 본문 핵심 단서 (Direct Passage Evidence)</p>'
+        + '<div class="exp-clue-list">' + clueCards + "</div></div>"
+      );
+    } else if (fallbackClue) {
+      sections.push('<p class="clue-box"><span class="navy font-semibold">출제 단서 · </span>' + textBlock(fallbackClue) + "</p>");
+    }
+    if (steps.length) {
+      var stepItems = steps.map(function (step, idx) {
+        return ''
+          + '<li class="exp-step">'
+          + '<span class="exp-step-no">STEP ' + String(idx + 1).padStart(2, "0") + "</span>"
+          + "<span>" + textBlock(step) + "</span></li>";
+      }).join("");
+      sections.push(
+        '<div class="exp-section">'
+        + '<p class="exp-heading">2. 단계별 정답 도출 논리 (Step-by-Step Reasoning)</p>'
+        + '<ol class="exp-steps">' + stepItems + "</ol></div>"
+      );
+    }
+    if (distractors.length) {
+      var choiceRows = distractors.map(function (d) {
+        var idx = Number(d.choiceNumber) - 1;
+        var mark = CIRCLED[idx] || (d.choiceNumber + ".");
+        var ok = Boolean(d.isCorrect);
+        var tag = String(d.verdictTag || (ok ? "정답" : "오답")).trim();
+        return ''
+          + '<li class="exp-choice-item' + (ok ? " is-correct-item" : "") + '">'
+          + '<div class="exp-choice-head">'
+          + '<span class="exp-choice-mark">' + esc(mark) + "</span>"
+          + '<span class="exp-tag ' + (ok ? "exp-tag-ok" : "exp-tag-no") + '">' + esc(tag) + "</span>"
+          + (d.choiceTranslation ? '<span class="exp-choice-tr">' + textBlock(d.choiceTranslation) + "</span>" : "")
+          + "</div>"
+          + (d.reason ? '<p class="exp-choice-reason">' + textBlock(d.reason) + "</p>" : "")
+          + "</li>";
+      }).join("");
+      sections.push(
+        '<div class="exp-section">'
+        + '<p class="exp-heading">3. 선지별 정오답 상세 분석 (①~⑤)</p>'
+        + '<ul class="exp-choice-list">' + choiceRows + "</ul></div>"
+      );
+    }
+    if (sections.length) return sections.join("");
+  }
+  var legacyClue = fallbackClue
+    ? '<p class="clue-box"><span class="navy font-semibold">출제 단서 · </span>' + textBlock(fallbackClue) + "</p>"
+    : "";
+  var legacyBody = String(explanation || "").trim();
+  return legacyClue + (legacyBody ? '<p class="mt-2 text-sm leading-6">' + textBlock(legacyBody) + "</p>" : "");
+}
+
 function questionCard(item) {
   var options = asArray(item.options);
   var answer = answerNumber(item.answer, options.length);
@@ -1880,9 +1997,7 @@ function questionCard(item) {
   var logicHtml = item.logicStructure
     ? '<p class="logic-box"><span class="navy font-semibold">논리 전개 구조 · </span>' + textBlock(item.logicStructure) + "</p>"
     : "";
-  var clueHtml = item.clue
-    ? '<p class="clue-box"><span class="navy font-semibold">출제 단서 · </span>' + textBlock(item.clue) + "</p>"
-    : "";
+  var explanationHtml = renderExplanationHtml(item.explanation, item.clue || "");
   return ''
     + '<article class="q-card" data-question data-question-type="' + esc(item.questionType || "") + '">'
     + '<div class="q-head"><p class="q-kicker">문제 ' + item.index + (item.typeLabel ? " · " + esc(item.typeLabel) : "") + "</p>" + badgeHtml + "</div>"
@@ -1893,8 +2008,7 @@ function questionCard(item) {
     + '<div class="answer-panel hidden" data-answer="' + (answer || "") + '">'
     + '<p class="navy text-sm font-semibold">정답 ' + esc(answerMark) + "</p>"
     + logicHtml
-    + clueHtml
-    + '<p class="mt-2 text-sm leading-6">' + textBlock(item.explanation) + "</p></div></article>";
+    + explanationHtml + "</div></article>";
 }
 
 var PHRASAL_VERBS = {
@@ -2888,6 +3002,121 @@ function optionWordCount(text) {
   return matches ? matches.length : 0;
 }
 
+var FORBIDDEN_EXPLANATION_BOILERPLATE = [
+  "앞 문장들이 전개한 논리적 흐름을 종합할 때",
+  "나머지 선지들은 논리 방향을 반대로 뒤집거나",
+  "나머지 선지들은 모두 오답",
+  "필자의 태도를 왜곡하거나 지문 범위를 벗어난 오답입니다",
+  "문맥상 가장 자연스럽게 핵심 주장을 완성하며",
+  "단순 어휘가 아니라 지문의 핵심 논지를 마무리하는"
+];
+
+function normalizeQuoteWords(text) {
+  return String(text || "")
+    .toLowerCase()
+    .replace(/[’‘]/g, "'")
+    .replace(/[“”]/g, '"')
+    .match(/[a-z0-9]+(?:'[a-z0-9]+)?/g) || [];
+}
+
+function quoteExistsInPassage(quote, sourcePassage) {
+  var passageWords = normalizeQuoteWords(sourcePassage);
+  if (passageWords.length < 6) return true;
+  var rawQuote = String(quote || "").trim();
+  if (!rawQuote) return false;
+  var segments = rawQuote.split(/\.{2,}|…|\s*_{3,}\s*/).map(function (s) { return s.trim(); }).filter(Boolean);
+  if (!segments.length) return false;
+  var passageJoined = " " + passageWords.join(" ") + " ";
+  var checkedAny = false;
+  for (var i = 0; i < segments.length; i += 1) {
+    var segWords = normalizeQuoteWords(segments[i]);
+    if (segWords.length < 2) continue;
+    checkedAny = true;
+    if (passageJoined.indexOf(" " + segWords.join(" ") + " ") < 0) return false;
+  }
+  if (!checkedAny) {
+    var allWords = normalizeQuoteWords(rawQuote);
+    if (allWords.length < 2) return false;
+    return passageJoined.indexOf(" " + allWords.join(" ") + " ") >= 0;
+  }
+  return true;
+}
+
+function normalizeExplanationObject(exp) {
+  if (!exp || typeof exp !== "object" || Array.isArray(exp)) {
+    var rawText = String(exp || "").trim();
+    return {
+      passageClues: [],
+      stepByStepReasoning: rawText ? [rawText] : [],
+      distractorAnalysis: []
+    };
+  }
+  var clues = asArray(exp.passageClues).map(function (c) {
+    if (!c || typeof c !== "object") return null;
+    var quote = String(c.quote || "").trim().replace(/^["'“”]+|["'“”]+$/g, "");
+    var translation = String(c.translation || "").trim();
+    var analysis = String(c.analysis || "").trim();
+    if (!quote && !translation && !analysis) return null;
+    return { quote: quote, translation: translation, analysis: analysis };
+  }).filter(Boolean);
+  var steps = asArray(exp.stepByStepReasoning).map(function (s) {
+    return String(s || "").trim();
+  }).filter(Boolean);
+  var seenNums = {};
+  var distractors = asArray(exp.distractorAnalysis).map(function (d) {
+    if (!d || typeof d !== "object") return null;
+    var num = Number(d.choiceNumber);
+    if (!num || num < 1 || num > 5 || seenNums[num]) return null;
+    seenNums[num] = true;
+    var isCorrect = Boolean(d.isCorrect);
+    return {
+      choiceNumber: num,
+      choiceTranslation: String(d.choiceTranslation || "").trim(),
+      isCorrect: isCorrect,
+      verdictTag: String(d.verdictTag || (isCorrect ? "정답" : "오답")).trim(),
+      reason: String(d.reason || "").trim()
+    };
+  }).filter(Boolean).sort(function (a, b) {
+    return a.choiceNumber - b.choiceNumber;
+  });
+  return {
+    passageClues: clues,
+    stepByStepReasoning: steps,
+    distractorAnalysis: distractors
+  };
+}
+
+function explanationIsReady(exp, answer, sourcePassage) {
+  if (!exp || typeof exp !== "object" || Array.isArray(exp)) return false;
+  var clues = asArray(exp.passageClues);
+  var steps = asArray(exp.stepByStepReasoning);
+  var distractors = asArray(exp.distractorAnalysis);
+  if (!clues.length) return false;
+  for (var i = 0; i < clues.length; i += 1) {
+    var c = clues[i];
+    if (normalizeQuoteWords(c.quote).length < 3) return false;
+    if (sourcePassage && !quoteExistsInPassage(c.quote, sourcePassage)) return false;
+    if (!/[가-힣]/.test(String(c.translation || "")) || String(c.translation || "").length < 6) return false;
+    if (!/[가-힣]/.test(String(c.analysis || "")) || String(c.analysis || "").length < 12) return false;
+  }
+  if (steps.length < 2) return false;
+  if (steps.some(function (s) { return !/[가-힣]/.test(s) || s.length < 12; })) return false;
+  if (distractors.length !== 5) return false;
+  var correctItems = distractors.filter(function (d) { return d.isCorrect; });
+  if (correctItems.length !== 1 || correctItems[0].choiceNumber !== answer) return false;
+  for (var j = 0; j < distractors.length; j += 1) {
+    if (distractors[j].choiceNumber !== j + 1) return false;
+    if (!/[가-힣]/.test(distractors[j].choiceTranslation) || distractors[j].choiceTranslation.length < 4) return false;
+    if (!/[가-힣]/.test(distractors[j].reason) || distractors[j].reason.length < 15) return false;
+  }
+  var combined = clues.map(function (c) { return c.analysis; }).concat(steps).concat(distractors.map(function (d) { return d.reason; })).join(" ");
+  if (combined.length < 150) return false;
+  for (var k = 0; k < FORBIDDEN_EXPLANATION_BOILERPLATE.length; k += 1) {
+    if (combined.indexOf(FORBIDDEN_EXPLANATION_BOILERPLATE[k]) >= 0) return false;
+  }
+  return true;
+}
+
 function normalizeTransformPayload(data, rawPassage) {
   var src = data && typeof data === "object" ? data : {};
   var gradeCode = GRADE_LEVELS[src.gradeLevel] ? src.gradeLevel : (selectedGradeLevel || "G3");
@@ -2902,6 +3131,9 @@ function normalizeTransformPayload(data, rawPassage) {
     var copy = {};
     Object.keys(item).forEach(function (k) { copy[k] = item[k]; });
     copy.questionType = qType;
+    if (copy.explanation && typeof copy.explanation === "object") {
+      copy.explanation = normalizeExplanationObject(copy.explanation);
+    }
     if (qType === "topic_sentence" && !String(copy.passage || "").trim() && rawPassage) {
       copy.passage = rawPassage;
     }
@@ -2924,6 +3156,7 @@ function normalizeTransformPayload(data, rawPassage) {
   return {
     transcript: String(src.transcript || ""),
     demo: Boolean(src.demo),
+    sourcePassage: String(rawPassage || src.sourcePassage || (byType.topic_sentence && byType.topic_sentence.passage) || ""),
     gradeLevel: gradeCode,
     gradeLabel: gradeLabel,
     questions: questions,
@@ -2933,9 +3166,10 @@ function normalizeTransformPayload(data, rawPassage) {
   };
 }
 
-function transformIsReady(data) {
+function transformIsReady(data, rawPassage) {
   var questions = asArray(data && data.questions);
   if (questions.length !== TRANSFORM_QUESTION_TYPES.length) return false;
+  var sourcePassage = String(rawPassage || (data && data.sourcePassage) || "").trim();
   var seen = {};
   return questions.every(function (item) {
     if (!item || typeof item !== "object") return false;
@@ -2949,7 +3183,6 @@ function transformIsReady(data) {
     if (Object.keys(uniq).length < 5) return false;
     var ans = answerNumber(item.answer, opts.length);
     if (!ans) return false;
-    if (!String(item.explanation || "").trim()) return false;
     if (qType === "blank") {
       if (!/_{3,}|\[blank\]/i.test(String(item.passage || ""))) return false;
       var counts = opts.map(optionWordCount);
@@ -2964,7 +3197,7 @@ function transformIsReady(data) {
       var fullCount = opts.filter(function (o) { return optionWordCount(o) >= 3; }).length;
       if (fullCount < 4) return false;
     }
-    return true;
+    return explanationIsReady(item.explanation, ans, sourcePassage);
   }) && TRANSFORM_QUESTION_TYPES.every(function (t) { return Boolean(seen[t]); });
 }
 
@@ -4898,7 +5131,9 @@ function buildMock(task, passage, hasImage) {
   }
   if (task === "transform") {
     var gradeProfile = GRADE_LEVELS[selectedGradeLevel] || GRADE_LEVELS.G3;
-    var targetSentence = sentences[sentences.length - 1] || sentences[0] || DEMO_PASSAGE;
+    var firstSent = sentences[0] || DEMO_PASSAGE;
+    var secondSent = sentences[1] || firstSent;
+    var targetSentence = sentences[sentences.length - 1] || firstSent;
     var targetChunks = chunkParts(targetSentence);
     var blankIdx = targetChunks.length > 1 ? targetChunks.length - 1 : 0;
     var rawTargetPhrase = targetChunks[blankIdx] || targetSentence;
@@ -4916,6 +5151,10 @@ function buildMock(task, passage, hasImage) {
     }).join(" ");
     var keyTerm = words[0] || "cultural value";
     var secondTerm = words[1] || "public engagement";
+    var keyTermKo = glossWord(keyTerm);
+    var secondTermKo = glossWord(secondTerm);
+    var firstSentKo = sanitizeKoreanChunk(koreanChunk(firstSent)) || ("'" + keyTerm + "'의 핵심 작용을 제시하는 첫 문장");
+    var targetPhraseKo = sanitizeKoreanChunk(koreanChunk(targetPhrase)) || ("'" + targetPhrase + "'의 핵심 의미");
     var blankOptions = [
       "ignoring the broader impact of " + keyTerm + " on society",
       "limiting long-term investment in " + secondTerm + " initiatives",
@@ -4924,6 +5163,10 @@ function buildMock(task, passage, hasImage) {
       "separating " + keyTerm + " outcomes from policy considerations"
     ];
     var chunks = flowChunks(sentences);
+    var chunk0Ko = sanitizeKoreanChunk(koreanChunk(chunks[0])) || "도입부 핵심 내용";
+    var chunk1Ko = sanitizeKoreanChunk(koreanChunk(chunks[1])) || "핵심 소재의 구체적 전개";
+    var chunk2Ko = sanitizeKoreanChunk(koreanChunk(chunks[2])) || "논지의 확장과 근거 제시";
+    var chunk3Ko = sanitizeKoreanChunk(koreanChunk(chunks[3])) || "결론 및 요약 귀결";
     var topicOptions = [
       "Only minor historical anecdotes explain how " + keyTerm + " first emerged.",
       "The passage emphasizes how " + keyTerm + " creates meaningful impact through " + secondTerm + " and broader strategic value.",
@@ -4942,8 +5185,62 @@ function buildMock(task, passage, hasImage) {
         passage: blankPassage,
         options: blankOptions,
         answer: 3,
-        clue: "지문 결론부의 논리적 귀결 및 핵심어('" + keyTerm + "', '" + secondTerm + "') 간의 인과 호응",
-        explanation: "[" + gradeProfile.badge + " 해설] 단순 어휘가 아니라 지문의 핵심 논지를 마무리하는 구/절 단위의 추론이 필요합니다. 앞 문장들이 전개한 논리적 흐름을 종합할 때 ③ '" + targetPhrase + "'가 문맥상 가장 자연스럽게 핵심 주장을 완성하며, 나머지 선지들은 논리 방향을 반대로 뒤집거나 범위를 왜곡한 오답입니다."
+        clue: "원문 인용 근거: \"" + firstSent + "\"",
+        explanation: {
+          passageClues: [
+            {
+              quote: firstSent,
+              translation: firstSentKo,
+              analysis: "지문의 도입부에서 핵심 소재('" + keyTerm + "')가 수행하는 중심 기능과 방향성을 제시하는 직접 단서입니다."
+            },
+            {
+              quote: secondSent,
+              translation: sanitizeKoreanChunk(koreanChunk(secondSent)) || "본문의 핵심 근거를 구체화하는 진술",
+              analysis: "핵심 개념('" + secondTerm + "')과 연결되어 빈칸이 요구하는 결론부의 의미 범위를 좁혀 줍니다."
+            }
+          ],
+          stepByStepReasoning: [
+            "1단계: 도입 단서 \"" + firstSent + "\"에서 글쓴이가 '" + keyTerm + "(" + keyTermKo + ")'의 긍정적·기능적 역할을 중심으로 논지를 전개함을 확인합니다.",
+            "2단계: 이어지는 진술 \"" + secondSent + "\"와의 논리적 호응을 고려하면, 빈칸 구간에는 원문의 핵심 귀결인 '" + targetPhrase + "(" + targetPhraseKo + ")'가 들어가야 문장의 의미가 완결됩니다."
+          ],
+          distractorAnalysis: [
+            {
+              choiceNumber: 1,
+              choiceTranslation: keyTermKo + "이(가) 사회에 미치는 광범위한 영향을 무시하는 것",
+              isCorrect: false,
+              verdictTag: "논리 역전",
+              reason: "본문은 '" + keyTerm + "'의 영향력과 역할을 강조하므로, 이를 무시한다는 진술은 원문과 정반대입니다."
+            },
+            {
+              choiceNumber: 2,
+              choiceTranslation: secondTermKo + " 구상에 대한 장기 투자를 제한하는 것",
+              isCorrect: false,
+              verdictTag: "본문 미언급",
+              reason: "본문에는 '" + secondTerm + "'에 대한 투자를 제한하거나 축소해야 한다는 내용이 언급되지 않았습니다."
+            },
+            {
+              choiceNumber: 3,
+              choiceTranslation: targetPhraseKo,
+              isCorrect: true,
+              verdictTag: "정답",
+              reason: "인용된 본문 단서의 논리 전개와 원문 결론부의 구문 구조에 정확히 일치하는 핵심 표현입니다."
+            },
+            {
+              choiceNumber: 4,
+              choiceTranslation: "핵심 " + keyTermKo + " 원칙을 단기 유행으로 대체하는 것",
+              isCorrect: false,
+              verdictTag: "내용 왜곡",
+              reason: "본문은 단기 유행으로의 대체를 주장하지 않으며 '" + keyTerm + "'의 본질적 기능에 초점을 맞춥니다."
+            },
+            {
+              choiceNumber: 5,
+              choiceTranslation: keyTermKo + "의 결과를 정책적 고려와 분리하는 것",
+              isCorrect: false,
+              verdictTag: "범위 이탈",
+              reason: "본문의 전개는 요소들 간의 연계와 의미를 설명하므로, 이를 인위적으로 분리한다는 진술은 어긋납니다."
+            }
+          ]
+        }
       },
       ordering: {
         questionType: "ordering",
@@ -4956,18 +5253,126 @@ function buildMock(task, passage, hasImage) {
         ],
         options: ["(A)-(C)-(B)", "(B)-(A)-(C)", "(B)-(C)-(A)", "(C)-(A)-(B)", "(C)-(B)-(A)"],
         answer: 2,
-        clue: "도입부 이후 (B)의 핵심 개념 부연 → (A)의 논리적 확장 → (C)의 종합 결론 흐름",
-        explanation: "[" + gradeProfile.badge + " 해설] 주어진 도입 글 다음에는 핵심 소재를 직접 이어받는 (B)가 먼저 오고, 그 논지를 구체화·확장하는 (A)를 거쳐 결론을 도출하는 (C)로 이어지는 ② (B)-(A)-(C) 순서가 가장 적절합니다."
+        clue: "도입부 \"" + chunks[0] + "\" → (B) \"" + chunks[1] + "\" 연결 고리",
+        explanation: {
+          passageClues: [
+            {
+              quote: chunks[0],
+              translation: chunk0Ko,
+              analysis: "주어진 도입 글로, 뒤이어 구체화될 핵심 대상과 화제를 최초로 도입합니다."
+            },
+            {
+              quote: chunks[1],
+              translation: chunk1Ko,
+              analysis: "도입 글 바로 뒤에 이어져 화제를 직접 받아 세부 논지를 전개하는 (B) 단락의 핵심 연결 고리입니다."
+            }
+          ],
+          stepByStepReasoning: [
+            "1단계: 주어진 도입 글 \"" + chunks[0] + "\"의 핵심 화제를 가장 먼저 구체적으로 이어받는 단락은 (B)(\"" + chunks[1] + "\")입니다.",
+            "2단계: (B)에서 제시된 근거를 바탕으로 (A)(\"" + chunks[2] + "\")가 논의를 확장한 뒤, 마지막으로 (C)(\"" + chunks[3] + "\")가 결론을 마무리하므로 ② (B)-(A)-(C)가 올바른 순서입니다."
+          ],
+          distractorAnalysis: [
+            {
+              choiceNumber: 1,
+              choiceTranslation: "(A)-(C)-(B) 순서 배열",
+              isCorrect: false,
+              verdictTag: "연결 고리 단절",
+              reason: "도입부 직후 (B)의 선행 설명 없이 (A)가 먼저 나오면 논리적 맥락이 건너뛰어 부자연스럽습니다."
+            },
+            {
+              choiceNumber: 2,
+              choiceTranslation: "(B)-(A)-(C) 순서 배열",
+              isCorrect: true,
+              verdictTag: "정답",
+              reason: "도입 글 → (B) 핵심 부연 → (A) 논리 확장 → (C) 결론 귀결로 원문의 응집성 고리가 정확히 이어집니다."
+            },
+            {
+              choiceNumber: 3,
+              choiceTranslation: "(B)-(C)-(A) 순서 배열",
+              isCorrect: false,
+              verdictTag: "결론 선행 오류",
+              reason: "(C)는 (A)의 논의를 종합해 마무리하는 위치이므로 (A)보다 앞에 오면 흐름이 깨집니다."
+            },
+            {
+              choiceNumber: 4,
+              choiceTranslation: "(C)-(A)-(B) 순서 배열",
+              isCorrect: false,
+              verdictTag: "도입 연결 불일치",
+              reason: "결론 성격의 (C)가 도입 글 바로 뒤에 위치하여 글의 전개 방향이 역전됩니다."
+            },
+            {
+              choiceNumber: 5,
+              choiceTranslation: "(C)-(B)-(A) 순서 배열",
+              isCorrect: false,
+              verdictTag: "인과 단절",
+              reason: "(C)가 먼저 제시되고 근거인 (B)와 (A)가 뒤에 배치되어 원문의 인과 순서를 위배합니다."
+            }
+          ]
+        }
       },
       topic_sentence: {
         questionType: "topic_sentence",
         instruction: "[" + gradeProfile.shortLabel + " 주제문 찾기] 다음 글의 핵심 주장을 가장 잘 나타내는 주제문(Topic Sentence)으로 가장 적절한 것을 고르시오.",
         passage: source.text,
-        logicStructure: "핵심 소재 도입 → 구체적 기능 및 파급 효과 분석 → 중심 주장 종합",
+        logicStructure: "핵심 화제 제시(\"" + firstSent.slice(0, 42) + "...\") → 근거 확장 → 핵심 결론 도출",
         options: topicOptions,
         answer: 2,
-        clue: "지문 전체에서 반복적으로 강조되는 '" + keyTerm + "'와 '" + secondTerm + "'의 핵심 역할",
-        explanation: "[" + gradeProfile.badge + " 해설] 이 글은 도입에서 핵심 소재를 제시한 뒤 구체적 근거를 통해 중심 주장을 뒷받침하는 구조입니다. 따라서 지문 전체의 논지를 가장 정확히 포괄하는 ②번이 주제문으로 가장 적절하며, ①은 지엽적 세부 사항, ③·④·⑤는 필자의 태도를 왜곡하거나 지문 범위를 벗어난 오답입니다."
+        clue: "원문 핵심 문장: \"" + firstSent + "\"",
+        explanation: {
+          passageClues: [
+            {
+              quote: firstSent,
+              translation: firstSentKo,
+              analysis: "글의 중심 화제인 '" + keyTerm + "'와 핵심 관점을 명확히 설정하는 주제 근거 문장입니다."
+            },
+            {
+              quote: targetSentence,
+              translation: sanitizeKoreanChunk(koreanChunk(targetSentence)) || "지문의 최종 결론을 요약하는 문장",
+              analysis: "글 전체의 논의를 마무리하며 필자의 최종 요지를 집약해 보여 줍니다."
+            }
+          ],
+          stepByStepReasoning: [
+            "1단계: 첫 문장 \"" + firstSent + "\"에서 핵심 소재 '" + keyTerm + "(" + keyTermKo + ")'의 중심 역할을 제시합니다.",
+            "2단계: 결론 문장 \"" + targetSentence + "\"까지 관통하는 핵심 축은 '" + keyTerm + "'와 '" + secondTerm + "'가 만들어 내는 전략적·의미적 효과이므로, 이를 빠짐없이 포괄하는 ②번이 주제문입니다."
+          ],
+          distractorAnalysis: [
+            {
+              choiceNumber: 1,
+              choiceTranslation: "사소한 역사적 일화만이 " + keyTermKo + "의 기원을 설명한다.",
+              isCorrect: false,
+              verdictTag: "지엽적 세부",
+              reason: "본문은 역사적 일화가 아니라 '" + keyTerm + "'의 기능과 의미를 다루고 있어 초점이 어긋납니다."
+            },
+            {
+              choiceNumber: 2,
+              choiceTranslation: "이 글은 " + keyTermKo + "이(가) " + secondTermKo + " 및 폭넓은 전략적 가치를 통해 의미 있는 영향을 창출하는 방식을 강조한다.",
+              isCorrect: true,
+              verdictTag: "정답",
+              reason: "본문 도입부(\"" + firstSent + "\")와 결론부의 핵심 주장 두 축을 빠짐없이 포괄하는 주제문입니다."
+            },
+            {
+              choiceNumber: 3,
+              choiceTranslation: "재정적 제약 때문에 어떤 형태의 " + keyTermKo + "도 지속할 수 없다.",
+              isCorrect: false,
+              verdictTag: "내용 왜곡",
+              reason: "본문은 '" + keyTerm + "'의 지속 불가능성이나 재정 파탄을 주장하지 않습니다."
+            },
+            {
+              choiceNumber: 4,
+              choiceTranslation: "엄격한 정부 규제가 현대 산업에서 " + secondTermKo + "을(를) 제거해야 한다.",
+              isCorrect: false,
+              verdictTag: "본문 미언급",
+              reason: "정부 규제를 통한 제거 주장은 본문에 전혀 등장하지 않는 외부 내용입니다."
+            },
+            {
+              choiceNumber: 5,
+              choiceTranslation: keyTermKo + "의 설계 방식과 무관하게 개인의 선호는 거의 변하지 않는다.",
+              isCorrect: false,
+              verdictTag: "인과 역전",
+              reason: "본문이 설명하는 '" + keyTerm + "'의 영향력과 작용 가능성을 부정하는 상반된 진술입니다."
+            }
+          ]
+        }
       }
     }, source.text);
   }
@@ -5207,7 +5612,8 @@ async function runTask(task) {
       if (settings.fromEnv) {
         result = await askGeminiFromEnv(system, prompt, image, temperature, controller.signal, schema, {
           task: task,
-          gradeLevel: selectedGradeLevel
+          gradeLevel: selectedGradeLevel,
+          passage: useText ? passage : ""
         });
       } else if (settings.provider === "gemini") {
         result = await askGemini(settings, system, prompt, image, temperature, controller.signal, schema);
@@ -5237,7 +5643,7 @@ async function runTask(task) {
         var taskOk = task === "translate"
           ? translationIsReady(parsed)
           : task === "transform"
-            ? transformIsReady(parsed)
+            ? transformIsReady(parsed, useText ? passage : "")
             : true;
         if (taskOk) break;
       }

@@ -130,6 +130,43 @@ GRADE_CALIBRATION_PROFILES = {
 
 TRANSFORM_QUESTION_TYPES = ("blank", "ordering", "topic_sentence")
 
+EXPLANATION_OBJECT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "passageClues": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "quote": {"type": "string"},
+                    "translation": {"type": "string"},
+                    "analysis": {"type": "string"},
+                },
+                "required": ["quote", "translation", "analysis"],
+            },
+        },
+        "stepByStepReasoning": {
+            "type": "array",
+            "items": {"type": "string"},
+        },
+        "distractorAnalysis": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "choiceNumber": {"type": "integer"},
+                    "choiceTranslation": {"type": "string"},
+                    "isCorrect": {"type": "boolean"},
+                    "verdictTag": {"type": "string"},
+                    "reason": {"type": "string"},
+                },
+                "required": ["choiceNumber", "choiceTranslation", "isCorrect", "verdictTag", "reason"],
+            },
+        },
+    },
+    "required": ["passageClues", "stepByStepReasoning", "distractorAnalysis"],
+}
+
 TRANSFORM_RESPONSE_SCHEMA = {
     "type": "object",
     "properties": {
@@ -145,7 +182,7 @@ TRANSFORM_RESPONSE_SCHEMA = {
                 "options": {"type": "array", "items": {"type": "string"}},
                 "answer": {"type": "integer"},
                 "clue": {"type": "string"},
-                "explanation": {"type": "string"},
+                "explanation": EXPLANATION_OBJECT_SCHEMA,
             },
             "required": ["questionType", "instruction", "passage", "options", "answer", "clue", "explanation"],
         },
@@ -169,7 +206,7 @@ TRANSFORM_RESPONSE_SCHEMA = {
                 "options": {"type": "array", "items": {"type": "string"}},
                 "answer": {"type": "integer"},
                 "clue": {"type": "string"},
-                "explanation": {"type": "string"},
+                "explanation": EXPLANATION_OBJECT_SCHEMA,
             },
             "required": ["questionType", "instruction", "intro", "sentences", "options", "answer", "clue", "explanation"],
         },
@@ -183,7 +220,7 @@ TRANSFORM_RESPONSE_SCHEMA = {
                 "options": {"type": "array", "items": {"type": "string"}},
                 "answer": {"type": "integer"},
                 "clue": {"type": "string"},
-                "explanation": {"type": "string"},
+                "explanation": EXPLANATION_OBJECT_SCHEMA,
             },
             "required": ["questionType", "instruction", "passage", "logicStructure", "options", "answer", "clue", "explanation"],
         },
@@ -205,7 +242,7 @@ def build_transform_system_instruction(grade_level="G3"):
     code = normalize_grade_level(grade_level)
     profile = GRADE_CALIBRATION_PROFILES[code]
     min_words = "3~6단어" if code == "G1" else "4~8단어" if code == "G2" else "5~10단어"
-    return f"""당신은 대한민국 대학수학능력시험(CSAT) 및 전국연합학력평가(모의고사) 영어 영역 출제위원입니다.
+    return f"""당신은 대한민국 대학수학능력시험(CSAT) 및 전국연합학력평가(모의고사) 영어 영역 출제위원이자 자기주도학습 심층 해설 집필자입니다.
 제공된 영어 지문을 분석하여 [{profile['label']}] 기준에 부합하는 최고 품질의 수능·모의고사 표준 변형 문제 **3종 고유 유형 세트**를 JSON 형식으로만 출제하십시오.
 
 [0. 출제 유형 중복 금지 제약 (Unique Type Constraint — 3종 1세트)]
@@ -226,11 +263,9 @@ def build_transform_system_instruction(grade_level="G3"):
 - **단순 어휘 빈칸 및 원형 노출 절대 금지**:
   - `The ________ benefit of...`처럼 단일 단어(1~2단어) 어휘 삽입이나 원문 단어를 그대로 베껴 넣는 저난이도 빈칸을 절대 출제하지 마십시오.
   - 지문의 핵심 논지, 인과·대조 관계, 추상적 함의가 응집된 **핵심 명사구·동사구·절 또는 논리적 결론 구간({min_words} 이상)**을 정확히 한 곳만 `________` (언더스코어 8개)로 빈칸 처리하십시오.
-  - 빈칸이 포함된 문장이나 지문의 핵심 개념을 원문 그대로 복사하지 말고, 학년 수준에 맞게 추상화·패러프레이징(Paraphrasing)하여 정답 선지를 구성하십시오.
-- `options`: 5지선다(인덱스 0~4가 ①~⑤에 대응) 영어 선지 5개로 구성하며, **모든 선지는 {min_words} 길이의 구/절 단위로 품사·시제·수 일치·문법 구조가 완벽히 평행(Parallel Structure)**해야 합니다. 원문 단어를 무작위로 나열하거나 1단어짜리 선지를 절대 금지하며, 앞에 번호(①, 1.)를 붙이지 마십시오.
+  - 빈칸의 정답은 학년 수준에 맞게 추상화·패러프레이징(Paraphrasing)하여 구성하십시오.
+- `options`: 5지선다(인덱스 0~4가 ①~⑤에 대응) 영어 선지 5개. **모든 선지는 {min_words} 길이의 구/절 단위로 품사·시제·수 일치·문법 구조가 완벽히 평행(Parallel Structure)**해야 하며, 앞에 번호(①, 1.)를 붙이지 마십시오.
 - `answer`: 1~5 정수 (`options[answer - 1]`이 실제 정답).
-- `clue`: 지문 내 인과·대조·함의 단서와 빈칸의 논리적 연결 고리를 명시.
-- `explanation`: 한국어로 ① 핵심 논지, ② 빈칸 추론 근거, ③ 매력적 오답 선지들의 함정(논리 전도·과잉 일반화 등)을 상세히 해설.
 
 [3. 유형 2 — `ordering` (글의 순서 배열, 수능 36~37번 표준 포맷)]
 - `questionType`: 반드시 `"ordering"`
@@ -239,18 +274,30 @@ def build_transform_system_instruction(grade_level="G3"):
 - `sentences`: 이어질 본문을 논리적 호흡에 따라 (A), (B), (C) 3개 블록(`[{{"label":"A","text":"..."}},{{"label":"B","text":"..."}},{{"label":"C","text":"..."}}]`)으로 나누되, **절대 원래 순서(A-B-C) 그대로 배치하지 말고 반드시 섞어서(예: B-A-C, C-A-B, B-C-A, C-B-A 중 하나)** 배치하십시오.
 - `options`: 수능 표준 5지선다 배열 조합 5개(예: `["(A)-(C)-(B)", "(B)-(A)-(C)", "(B)-(C)-(A)", "(C)-(A)-(B)", "(C)-(B)-(A)"]`).
 - `answer`: 1~5 정수 (원문 논리 순서와 일치하는 보기 번호).
-- `clue`: (A), (B), (C)를 연결하는 접속부사, 지시어(`this`, `such`, `these`), 대명사, 정관사(`the`) 등 응집성 단서.
-- `explanation`: 도입 글 이후 단락 간 연결 고리와 정답 순서의 논리적 근거를 한국어로 단계별 해설.
 
 [4. 유형 3 — `topic_sentence` (주제문 찾기, 수능 22~24번·주제문 추론 표준 포맷)]
 - `questionType`: 반드시 `"topic_sentence"`
 - `instruction`: "[{code} 주제문 찾기] 다음 글의 핵심 주장을 가장 잘 나타내는 주제문(Topic Sentence)으로 가장 적절한 것을 고르시오."
 - `passage`: 지문 원문 전체를 유지하여 제시하십시오.
 - `logicStructure`: 지문의 논리적 전개 구조를 간결하게 요약(예: "현상 제시 → 경제적·정치적 파급 효과 분석 → 정책적 매력성 결론").
-- `options`: 지문 전체의 중심 생각과 핵심 주장을 포괄하는 **완결된 영어 단문(Topic Sentence) 5개**를 제시하십시오. 정답 1개는 지문 전체의 핵심 주장을 정확히 포괄하는 추상화·패러프레이징 문장이어야 하며, 오답 4개는 ① 지나치게 지엽적인 세부 사항(Too narrow), ② 지문 범위를 벗어난 과도한 일반화(Too broad), ③ 핵심 인과·태도 왜곡(Distortion), ④ 지문 어휘만 차용한 무관한 주장(Irrelevant)으로 정교하게 설계하십시오.
+- `options`: 지문 전체의 중심 생각과 핵심 주장을 포괄하는 **완결된 영어 단문(Topic Sentence) 5개**. 정답 1개는 지문 전체의 핵심 주장을 정확히 포괄하는 패러프레이징 문장이어야 하며, 오답 4개는 지엽적 세부(범위 축소), 과도한 일반화(범위 이탈), 핵심 인과·태도 왜곡(인과 역전/왜곡), 지문 어휘만 차용한 무관한 주장(본문 미언급)으로 정교하게 설계하십시오.
 - `answer`: 1~5 정수.
-- `clue`: 주제문을 뒷받침하는 지문 내 핵심 근거 문장 및 논리적 전개 단서.
-- `explanation`: 지문의 논리적 전개 구조에 따라 왜 해당 선지가 전체를 포괄하는 주제문인지, 그리고 나머지 오답 선지들이 왜 부적절한지 한국어로 명확히 해설하십시오."""
+
+[5. 본문 기반 근거 추출(Extractive Evidence Grounding) 및 구조화 해설 엄수 규칙 — 최우선 제약]
+- **추상적·범용적 템플릿 해설 절대 금지**:
+  - `"앞 문장들이 전개한 논리적 흐름을 종합할 때"`, `"나머지 선지들은 논리 방향을 반대로 뒤집거나"`, `"문맥상 가장 자연스럽게 핵심 주장을 완성하며"`, `"필자의 태도를 왜곡하거나 지문 범위를 벗어난 오답입니다"` 같은 추상적이고 어떤 지문에나 붙일 수 있는 범용적 문구를 **절대 출력하지 마십시오**.
+- 모든 문항(`blank`, `ordering`, `topic_sentence`)의 `explanation`은 반드시 아래 3개 구조화 필드로 채워야 합니다:
+  1) `passageClues` (배열, **최소 2개 권장, 최소 1개 필수**):
+     - `quote`: **입력된 원문 지문(`지문`)에 실제로 등장하는 영어 핵심 단서 문장 또는 구절을 단 한 글자도 바꾸지 말고 원문 그대로(verbatim) 직접 인용**하십시오. 원문에 없는 영어 문장을 지어내는 것(환각)을 엄격히 금지합니다.
+     - `translation`: 인용한 영어 구절의 정확한 한국어 해석.
+     - `analysis`: 해당 구절이 지문에서 수행하는 논리적 역할(인과, 대조, 재진술/패러프레이징, 예시, 지시어·연결어 고리 등)과 정답 도출에 미치는 구체적 의미 분석.
+  2) `stepByStepReasoning` (문자열 배열, **2~4단계**):
+     - 위에서 인용한 본문 단서(`quote`)의 구체적 내용을 직접 언급하면서, 어떻게 정답 선지로 논리적으로 연결되는지 단계별로 설명하십시오.
+     - `blank`: 빈칸 전후 문맥과 인용 단서 간의 인과·대조·재진술 호응 관계를 구체적으로 연결.
+     - `ordering`: 도입 글 → 첫 번째 단락 → 두 번째 단락 → 마지막 단락으로 이어지는 구체적 지시어(`this`, `these`, `such`), 대명사, 정관사(`the`), 연결어 고리를 원문 표현을 들어 단계별로 증명.
+     - `topic_sentence`: 지문의 도입-전개-결론 흐름을 바탕으로 정답 선지가 글 전체의 주제를 포괄하는 이유를 구체적으로 설명.
+  3) `distractorAnalysis` (객체 배열, **반드시 1번~5번 선지 5개 전부 1:1 분석**):
+     - 각 원소는 `choiceNumber`(1~5), `choiceTranslation`(해당 선지의 자연스러운 한국어 해석 — 순서 배열은 해당 배열 순서를 한국어 핵심 흐름으로 요약), `isCorrect`(정답 여부, 정확히 1개만 `true`이며 `answer`와 일치), `verdictTag`(`"정답"`, `"인과 역전"`, `"범위 이탈"`, `"본문 미언급"`, `"지엽적 세부"`, `"논리 왜곡"`, `"연결 고리 단절"` 등 구체적 판정 태그), `reason`(정답 선지가 본문 단서와 어떻게 정확히 호응하는지, 그리고 오답 선지 4개가 각각 **본문의 어떤 구체적 내용과 어떻게 어긋나는지** 1:1 상세 해설)을 반드시 포함해야 합니다."""
 
 
 def read_env_value(name):
@@ -692,6 +739,8 @@ class FolioHandler(SimpleHTTPRequestHandler):
             else "other"
         )
 
+        source_passage = extract_source_passage(payload, user_text)
+
         def make_request():
             return urllib.request.Request(
                 url,
@@ -704,7 +753,7 @@ class FolioHandler(SimpleHTTPRequestHandler):
                 method="POST"
             )
 
-        outcome = gemini_with_retry(make_request, kind)
+        outcome = gemini_with_retry(make_request, kind, source_passage=source_passage)
         if outcome.get("error"):
             self._json(outcome.get("status") or 502, {"error": outcome["error"]})
             return
@@ -871,6 +920,162 @@ def option_word_count(text):
     return len(re.findall(r"[A-Za-z0-9가-힣]+(?:['’-][A-Za-z0-9]+)*", str(text or "")))
 
 
+FORBIDDEN_EXPLANATION_BOILERPLATE = (
+    "앞 문장들이 전개한 논리적 흐름을 종합할 때",
+    "나머지 선지들은 논리 방향을 반대로 뒤집거나",
+    "나머지 선지들은 모두 오답",
+    "필자의 태도를 왜곡하거나 지문 범위를 벗어난 오답입니다",
+    "문맥상 가장 자연스럽게 핵심 주장을 완성하며",
+    "단순 어휘가 아니라 지문의 핵심 논지를 마무리하는",
+)
+
+
+def extract_source_passage(payload, user_text=""):
+    direct = str((payload or {}).get("passage") or "").strip()
+    if direct:
+        return direct
+    text = str(user_text or "")
+    match = re.search(r'지문:\s*"""\s*([\s\S]*?)\s*"""', text)
+    if match:
+        return match.group(1).strip()
+    return ""
+
+
+def normalize_quote_words(text):
+    folded = str(text or "").lower().replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')
+    return re.findall(r"[a-z0-9]+(?:'[a-z0-9]+)?", folded)
+
+
+def quote_exists_in_passage(quote, source_passage):
+    passage_words = normalize_quote_words(source_passage)
+    if len(passage_words) < 6:
+        return True
+    raw_quote = str(quote or "").strip()
+    if not raw_quote:
+        return False
+    segments = [seg.strip() for seg in re.split(r"\.{2,}|…|(?:\s*_{3,}\s*)", raw_quote) if seg.strip()]
+    if not segments:
+        return False
+    passage_joined = " " + " ".join(passage_words) + " "
+    checked_any = False
+    for seg in segments:
+        seg_words = normalize_quote_words(seg)
+        if len(seg_words) < 2:
+            continue
+        checked_any = True
+        seg_joined = " " + " ".join(seg_words) + " "
+        if seg_joined not in passage_joined:
+            return False
+    if not checked_any:
+        all_words = normalize_quote_words(raw_quote)
+        if len(all_words) < 2:
+            return False
+        return (" " + " ".join(all_words) + " ") in passage_joined
+    return True
+
+
+def normalize_explanation_object(exp):
+    if not isinstance(exp, dict):
+        text = str(exp or "").strip()
+        return {
+            "passageClues": [],
+            "stepByStepReasoning": [text] if text else [],
+            "distractorAnalysis": [],
+        }
+    clues = []
+    for c in exp.get("passageClues") if isinstance(exp.get("passageClues"), list) else []:
+        if not isinstance(c, dict):
+            continue
+        quote = str(c.get("quote") or "").strip().strip('"').strip("'").strip("“”")
+        translation = str(c.get("translation") or "").strip()
+        analysis = str(c.get("analysis") or "").strip()
+        if quote or translation or analysis:
+            clues.append({"quote": quote, "translation": translation, "analysis": analysis})
+    steps = [
+        str(s or "").strip()
+        for s in (exp.get("stepByStepReasoning") if isinstance(exp.get("stepByStepReasoning"), list) else [])
+        if str(s or "").strip()
+    ]
+    distractors = []
+    seen_nums = set()
+    for d in exp.get("distractorAnalysis") if isinstance(exp.get("distractorAnalysis"), list) else []:
+        if not isinstance(d, dict):
+            continue
+        try:
+            num = int(d.get("choiceNumber"))
+        except (TypeError, ValueError):
+            continue
+        if not (1 <= num <= 5) or num in seen_nums:
+            continue
+        seen_nums.add(num)
+        distractors.append({
+            "choiceNumber": num,
+            "choiceTranslation": str(d.get("choiceTranslation") or "").strip(),
+            "isCorrect": bool(d.get("isCorrect")),
+            "verdictTag": str(d.get("verdictTag") or ("정답" if d.get("isCorrect") else "오답")).strip(),
+            "reason": str(d.get("reason") or "").strip(),
+        })
+    distractors.sort(key=lambda item: item["choiceNumber"])
+    return {
+        "passageClues": clues,
+        "stepByStepReasoning": steps,
+        "distractorAnalysis": distractors,
+    }
+
+
+def validate_structured_explanation(q_type, exp, answer, source_passage=""):
+    if not isinstance(exp, dict):
+        raise AssertionError(f"{q_type}: explanation must be a structured object")
+    clues = exp.get("passageClues")
+    steps = exp.get("stepByStepReasoning")
+    distractors = exp.get("distractorAnalysis")
+
+    if not isinstance(clues, list) or not clues:
+        raise AssertionError(f"{q_type}: explanation.passageClues must contain at least 1 verbatim clue")
+    for idx, clue in enumerate(clues):
+        quote = str(clue.get("quote") or "").strip()
+        translation = str(clue.get("translation") or "").strip()
+        analysis = str(clue.get("analysis") or "").strip()
+        if len(normalize_quote_words(quote)) < 3:
+            raise AssertionError(f"{q_type}: passageClues[{idx}].quote too short: {quote!r}")
+        if source_passage and not quote_exists_in_passage(quote, source_passage):
+            raise AssertionError(f"{q_type}: hallucinated quote not found in source passage: {quote!r}")
+        if not re.search(r"[가-힣]", translation) or len(translation) < 6:
+            raise AssertionError(f"{q_type}: passageClues[{idx}].translation insufficient")
+        if not re.search(r"[가-힣]", analysis) or len(analysis) < 12:
+            raise AssertionError(f"{q_type}: passageClues[{idx}].analysis insufficient")
+
+    if not isinstance(steps, list) or len(steps) < 2:
+        raise AssertionError(f"{q_type}: explanation.stepByStepReasoning must contain at least 2 steps")
+    if sum(len(s) for s in steps) < 40 or any(not re.search(r"[가-힣]", s) or len(s) < 12 for s in steps):
+        raise AssertionError(f"{q_type}: explanation.stepByStepReasoning is too short or non-Korean")
+
+    if not isinstance(distractors, list) or len(distractors) != 5:
+        raise AssertionError(f"{q_type}: explanation.distractorAnalysis must cover all 5 choices")
+    nums = [d.get("choiceNumber") for d in distractors]
+    if nums != [1, 2, 3, 4, 5]:
+        raise AssertionError(f"{q_type}: distractorAnalysis choiceNumbers must be 1..5, got {nums}")
+    correct_entries = [d for d in distractors if d.get("isCorrect")]
+    if len(correct_entries) != 1 or correct_entries[0].get("choiceNumber") != answer:
+        raise AssertionError(f"{q_type}: distractorAnalysis isCorrect mismatch with answer={answer}")
+    for d in distractors:
+        if not re.search(r"[가-힣]", str(d.get("choiceTranslation") or "")) or len(str(d.get("choiceTranslation") or "")) < 4:
+            raise AssertionError(f"{q_type}: choice {d.get('choiceNumber')} missing Korean translation")
+        if not re.search(r"[가-힣]", str(d.get("reason") or "")) or len(str(d.get("reason") or "")) < 15:
+            raise AssertionError(f"{q_type}: choice {d.get('choiceNumber')} reason too short")
+
+    combined_text = " ".join(
+        [c.get("analysis", "") for c in clues]
+        + steps
+        + [d.get("reason", "") for d in distractors]
+    )
+    if len(combined_text) < 150:
+        raise AssertionError(f"{q_type}: total explanation length too short ({len(combined_text)} chars)")
+    for cliché in FORBIDDEN_EXPLANATION_BOILERPLATE:
+        if cliché in combined_text:
+            raise AssertionError(f"{q_type}: generic boilerplate phrase detected: {cliché!r}")
+
+
 def normalize_transform_payload(text):
     raw = str(text or "").strip()
     if raw.startswith("```"):
@@ -895,6 +1100,7 @@ def normalize_transform_payload(text):
             return
         normalized_item = dict(item)
         normalized_item["questionType"] = q_type
+        normalized_item["explanation"] = normalize_explanation_object(item.get("explanation"))
         by_type[q_type] = normalized_item
 
     if isinstance(payload.get("questions"), list):
@@ -934,11 +1140,16 @@ def normalize_transform_payload(text):
     return json.dumps(body, ensure_ascii=False)
 
 
-def validate_transform_payload(payload):
+def validate_transform_payload(payload, source_passage=""):
     questions = payload.get("questions")
     if not isinstance(questions, list) or len(questions) != 3:
         raise AssertionError(f"Expected 3 unique transform questions, got {len(questions) if isinstance(questions, list) else 'non-list'}")
     seen_types = []
+    effective_passage = str(source_passage or "").strip()
+    if not effective_passage:
+        topic_q = payload.get("topic_sentence")
+        if isinstance(topic_q, dict):
+            effective_passage = str(topic_q.get("passage") or "").strip()
     for item in questions:
         if not isinstance(item, dict):
             raise AssertionError("Transform question item must be an object")
@@ -958,8 +1169,6 @@ def validate_transform_payload(payload):
             raise AssertionError(f"{q_type}: options must be 5 distinct non-empty choices")
         if not isinstance(ans, int) or not (1 <= ans <= 5):
             raise AssertionError(f"{q_type}: answer must be integer 1..5, got {ans!r}")
-        if not str(item.get("explanation") or "").strip():
-            raise AssertionError(f"{q_type}: missing explanation")
 
         if q_type == "blank":
             passage = str(item.get("passage") or "").strip()
@@ -982,11 +1191,13 @@ def validate_transform_payload(payload):
             if sum(1 for o in cleaned_opts if option_word_count(o) >= 3) < 4:
                 raise AssertionError("topic_sentence: options must be full topic statements/sentences")
 
+        validate_structured_explanation(q_type, item.get("explanation"), ans, effective_passage)
+
     if set(seen_types) != set(TRANSFORM_QUESTION_TYPES):
         raise AssertionError(f"Missing required question types: got {seen_types}")
 
 
-def response_is_complete(text, kind):
+def response_is_complete(text, kind, source_passage=""):
     raw = str(text or "").strip()
     if not raw:
         return False
@@ -1003,7 +1214,7 @@ def response_is_complete(text, kind):
         return is_single_summary_sentence(sentence)
     if kind == "transform":
         try:
-            validate_transform_payload(payload)
+            validate_transform_payload(payload, source_passage=source_passage)
             return True
         except AssertionError as err:
             print("변형 문제 정합성 검증 실패:", err, flush=True)
@@ -1035,7 +1246,7 @@ def prepare_model_text(text, kind):
     return text
 
 
-def gemini_with_retry(make_request, kind):
+def gemini_with_retry(make_request, kind, source_passage=""):
     delay = 0.4
     last_status = 502
     last_error = "번역 응답 형식이 완전하지 않습니다."
@@ -1044,12 +1255,12 @@ def gemini_with_retry(make_request, kind):
             data = call_gemini_with_backoff(make_request)
             text, tokens = read_gemini_payload(data)
             text = prepare_model_text(text, kind)
-            if response_is_complete(text, kind):
+            if response_is_complete(text, kind, source_passage=source_passage):
                 if attempt:
                     print("Gemini 재시도 성공", attempt + 1, flush=True)
                 return {"text": text, "tokens": tokens}
             print("Gemini 응답 무결성 실패", attempt + 1, flush=True)
-            last_error = "번역 응답 형식이 완전하지 않습니다."
+            last_error = "응답 형식이 완전하지 않습니다."
         except GeminiRequestError as error:
             last_status = error.status
             last_error = error.detail
