@@ -128,55 +128,67 @@ GRADE_CALIBRATION_PROFILES = {
     },
 }
 
+TRANSFORM_QUESTION_TYPES = ("blank", "ordering", "topic_sentence")
+
 TRANSFORM_RESPONSE_SCHEMA = {
     "type": "object",
     "properties": {
         "transcript": {"type": "string"},
         "gradeLevel": {"type": "string"},
         "gradeLabel": {"type": "string"},
-        "blanks": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "instruction": {"type": "string"},
-                    "passage": {"type": "string"},
-                    "options": {"type": "array", "items": {"type": "string"}},
-                    "answer": {"type": "integer"},
-                    "clue": {"type": "string"},
-                    "explanation": {"type": "string"},
-                },
-                "required": ["instruction", "passage", "options", "answer", "clue", "explanation"],
+        "blank": {
+            "type": "object",
+            "properties": {
+                "questionType": {"type": "string"},
+                "instruction": {"type": "string"},
+                "passage": {"type": "string"},
+                "options": {"type": "array", "items": {"type": "string"}},
+                "answer": {"type": "integer"},
+                "clue": {"type": "string"},
+                "explanation": {"type": "string"},
             },
+            "required": ["questionType", "instruction", "passage", "options", "answer", "clue", "explanation"],
         },
         "ordering": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "instruction": {"type": "string"},
-                    "intro": {"type": "string"},
-                    "sentences": {
-                        "type": "array",
-                        "items": {
-                            "type": "object",
-                            "properties": {
-                                "label": {"type": "string"},
-                                "text": {"type": "string"},
-                            },
-                            "required": ["label", "text"],
+            "type": "object",
+            "properties": {
+                "questionType": {"type": "string"},
+                "instruction": {"type": "string"},
+                "intro": {"type": "string"},
+                "sentences": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "label": {"type": "string"},
+                            "text": {"type": "string"},
                         },
+                        "required": ["label", "text"],
                     },
-                    "options": {"type": "array", "items": {"type": "string"}},
-                    "answer": {"type": "integer"},
-                    "clue": {"type": "string"},
-                    "explanation": {"type": "string"},
                 },
-                "required": ["instruction", "intro", "sentences", "options", "answer", "clue", "explanation"],
+                "options": {"type": "array", "items": {"type": "string"}},
+                "answer": {"type": "integer"},
+                "clue": {"type": "string"},
+                "explanation": {"type": "string"},
             },
+            "required": ["questionType", "instruction", "intro", "sentences", "options", "answer", "clue", "explanation"],
+        },
+        "topic_sentence": {
+            "type": "object",
+            "properties": {
+                "questionType": {"type": "string"},
+                "instruction": {"type": "string"},
+                "passage": {"type": "string"},
+                "logicStructure": {"type": "string"},
+                "options": {"type": "array", "items": {"type": "string"}},
+                "answer": {"type": "integer"},
+                "clue": {"type": "string"},
+                "explanation": {"type": "string"},
+            },
+            "required": ["questionType", "instruction", "passage", "logicStructure", "options", "answer", "clue", "explanation"],
         },
     },
-    "required": ["gradeLevel", "blanks", "ordering"],
+    "required": ["gradeLevel", "gradeLabel", "blank", "ordering", "topic_sentence"],
 }
 
 
@@ -192,30 +204,53 @@ def normalize_grade_level(raw_grade):
 def build_transform_system_instruction(grade_level="G3"):
     code = normalize_grade_level(grade_level)
     profile = GRADE_CALIBRATION_PROFILES[code]
+    min_words = "3~6단어" if code == "G1" else "4~8단어" if code == "G2" else "5~10단어"
     return f"""당신은 대한민국 대학수학능력시험(CSAT) 및 전국연합학력평가(모의고사) 영어 영역 출제위원입니다.
-제공된 영어 지문을 분석하여 [{profile['label']}] 기준에 부합하는 최고 품질의 수능·모의고사 표준 변형 문제(빈칸 추론 2문항 + 글의 순서 배열 1문항)를 JSON 형식으로만 출제하십시오.
+제공된 영어 지문을 분석하여 [{profile['label']}] 기준에 부합하는 최고 품질의 수능·모의고사 표준 변형 문제 **3종 고유 유형 세트**를 JSON 형식으로만 출제하십시오.
+
+[0. 출제 유형 중복 금지 제약 (Unique Type Constraint — 3종 1세트)]
+- 반드시 다음 3가지 고유 유형(`questionType`)을 중복 없이 정확히 1문항씩, 총 3문항 출제해야 합니다:
+  1) `blank`: 빈칸 추론 (Blank Inference) 1문항
+  2) `ordering`: 글의 순서 배열 (Sentence/Paragraph Ordering) 1문항
+  3) `topic_sentence`: 주제문 찾기 (Topic Sentence Identification) 1문항
+- 동일 유형을 2문항 이상 중복 생성하는 것을 엄격히 금지합니다.
 
 [1. 학년별 난이도 차등화 기준 (Grade-Adaptive Difficulty Calibration: {code})]
 - 목표 수준: {profile['target_level']}
 - 구문 및 어휘 설계: {profile['syntax_lexis']}
 - 매력적 오답(Distractor) 설계: {profile['distractor_rule']}
 
-[2. 출제 유형 1: 빈칸 추론 (Blank Inference, 총 2문항 — 수능 31~34번 표준 포맷)]
-- 발문(`instruction`): "[{code} 빈칸 추론] 다음 빈칸에 들어갈 말로 가장 적절한 것을 고르시오."
-- 지문(`passage`): 지문 전체의 핵심 요지나 중심 주장이 응집된 핵심 구간(1문항: 핵심 개념어/어구, 2문항: 핵심 구/절)을 정확히 한 곳만 `________` (언더스코어 8개)로 빈칸 처리하십시오.
-- 보기(`options`): 5지선다(인덱스 0~4가 ①~⑤에 대응) 영어 선지 5개로 구성하며, 모든 선지는 문법적 형태(품사·구문 구조)와 길이가 평행(Parallel Structure)해야 합니다. 선지 문자열 앞에 번호(①, 1. 등)를 중복 표기하지 마십시오.
-- 정답(`answer`): 1부터 5까지의 정수(1~5)이며, 실제 해당 순서의 `options[answer - 1]`이 빈칸의 정답이어야 합니다.
-- 근거 단서(`clue`): 지문 내에서 정답을 도출하는 결정적 영어 단서 문장/표현과 논리적 연결 고리를 한 줄로 요약하십시오.
-- 해설(`explanation`): 한국어로 ① 지문의 핵심 요지, ② 빈칸 전후의 논리적 단서 및 정답 도출 과정, ③ 매력적인 오답 선지가 왜 오답인지(함정 분석)를 명확히 해설하십시오.
+[2. 유형 1 — `blank` (고난도 빈칸 추론, 수능 32~34번 표준 포맷)]
+- `questionType`: 반드시 `"blank"`
+- `instruction`: "[{code} 빈칸 추론] 다음 빈칸에 들어갈 말로 가장 적절한 것을 고르시오."
+- **단순 어휘 빈칸 및 원형 노출 절대 금지**:
+  - `The ________ benefit of...`처럼 단일 단어(1~2단어) 어휘 삽입이나 원문 단어를 그대로 베껴 넣는 저난이도 빈칸을 절대 출제하지 마십시오.
+  - 지문의 핵심 논지, 인과·대조 관계, 추상적 함의가 응집된 **핵심 명사구·동사구·절 또는 논리적 결론 구간({min_words} 이상)**을 정확히 한 곳만 `________` (언더스코어 8개)로 빈칸 처리하십시오.
+  - 빈칸이 포함된 문장이나 지문의 핵심 개념을 원문 그대로 복사하지 말고, 학년 수준에 맞게 추상화·패러프레이징(Paraphrasing)하여 정답 선지를 구성하십시오.
+- `options`: 5지선다(인덱스 0~4가 ①~⑤에 대응) 영어 선지 5개로 구성하며, **모든 선지는 {min_words} 길이의 구/절 단위로 품사·시제·수 일치·문법 구조가 완벽히 평행(Parallel Structure)**해야 합니다. 원문 단어를 무작위로 나열하거나 1단어짜리 선지를 절대 금지하며, 앞에 번호(①, 1.)를 붙이지 마십시오.
+- `answer`: 1~5 정수 (`options[answer - 1]`이 실제 정답).
+- `clue`: 지문 내 인과·대조·함의 단서와 빈칸의 논리적 연결 고리를 명시.
+- `explanation`: 한국어로 ① 핵심 논지, ② 빈칸 추론 근거, ③ 매력적 오답 선지들의 함정(논리 전도·과잉 일반화 등)을 상세히 해설.
 
-[3. 출제 유형 2: 글의 순서 배열 (Sentence/Paragraph Ordering, 총 1문항 — 수능 36~37번 표준 포맷)]
-- 발문(`instruction`): "[{code} 순서 배열] 주어진 글 다음에 이어질 글의 순서로 가장 적절한 것을 고르시오."
-- 도입 글(`intro`): 지문의 도입 문장(또는 첫 단락)을 제시하십시오.
-- 단락 블록(`sentences`): 이어질 본문을 논리적 호흡에 따라 (A), (B), (C) 3개 블록(`[{{"label":"A","text":"..."}},{{"label":"B","text":"..."}},{{"label":"C","text":"..."}}]`)으로 나누되, **절대 원래 순서(A-B-C) 그대로 배치하지 말고 반드시 섞어서(예: B-A-C, C-A-B, B-C-A, C-B-A 중 하나)** 배치하십시오.
-- 보기(`options`): 수능 표준 5지선다 배열 조합 5개(예: `["(A)-(C)-(B)", "(B)-(A)-(C)", "(B)-(C)-(A)", "(C)-(A)-(B)", "(C)-(B)-(A)"]`)를 제시하십시오.
-- 정답(`answer`): 1부터 5까지의 정수(1~5)로, 실제 원문의 논리적 순서와 일치하는 보기의 번호여야 합니다.
-- 근거 단서(`clue`): (A), (B), (C) 각 단락을 연결하는 접속부사(however, therefore, for example), 지시어(this, these, such), 대명사, 정관사(the) 등 결정적 연결 단서를 명시하십시오.
-- 해설(`explanation`): 한국어로 도입 글 이후 왜 해당 순서로 이어져야 하는지 단락 간 응집성(Coherence)과 지시·연결어 단서를 짚어 단계별로 상세히 해설하십시오."""
+[3. 유형 2 — `ordering` (글의 순서 배열, 수능 36~37번 표준 포맷)]
+- `questionType`: 반드시 `"ordering"`
+- `instruction`: "[{code} 순서 배열] 주어진 글 다음에 이어질 글의 순서로 가장 적절한 것을 고르시오."
+- `intro`: 지문의 도입 문장(또는 첫 단락).
+- `sentences`: 이어질 본문을 논리적 호흡에 따라 (A), (B), (C) 3개 블록(`[{{"label":"A","text":"..."}},{{"label":"B","text":"..."}},{{"label":"C","text":"..."}}]`)으로 나누되, **절대 원래 순서(A-B-C) 그대로 배치하지 말고 반드시 섞어서(예: B-A-C, C-A-B, B-C-A, C-B-A 중 하나)** 배치하십시오.
+- `options`: 수능 표준 5지선다 배열 조합 5개(예: `["(A)-(C)-(B)", "(B)-(A)-(C)", "(B)-(C)-(A)", "(C)-(A)-(B)", "(C)-(B)-(A)"]`).
+- `answer`: 1~5 정수 (원문 논리 순서와 일치하는 보기 번호).
+- `clue`: (A), (B), (C)를 연결하는 접속부사, 지시어(`this`, `such`, `these`), 대명사, 정관사(`the`) 등 응집성 단서.
+- `explanation`: 도입 글 이후 단락 간 연결 고리와 정답 순서의 논리적 근거를 한국어로 단계별 해설.
+
+[4. 유형 3 — `topic_sentence` (주제문 찾기, 수능 22~24번·주제문 추론 표준 포맷)]
+- `questionType`: 반드시 `"topic_sentence"`
+- `instruction`: "[{code} 주제문 찾기] 다음 글의 핵심 주장을 가장 잘 나타내는 주제문(Topic Sentence)으로 가장 적절한 것을 고르시오."
+- `passage`: 지문 원문 전체를 유지하여 제시하십시오.
+- `logicStructure`: 지문의 논리적 전개 구조를 간결하게 요약(예: "현상 제시 → 경제적·정치적 파급 효과 분석 → 정책적 매력성 결론").
+- `options`: 지문 전체의 중심 생각과 핵심 주장을 포괄하는 **완결된 영어 단문(Topic Sentence) 5개**를 제시하십시오. 정답 1개는 지문 전체의 핵심 주장을 정확히 포괄하는 추상화·패러프레이징 문장이어야 하며, 오답 4개는 ① 지나치게 지엽적인 세부 사항(Too narrow), ② 지문 범위를 벗어난 과도한 일반화(Too broad), ③ 핵심 인과·태도 왜곡(Distortion), ④ 지문 어휘만 차용한 무관한 주장(Irrelevant)으로 정교하게 설계하십시오.
+- `answer`: 1~5 정수.
+- `clue`: 주제문을 뒷받침하는 지문 내 핵심 근거 문장 및 논리적 전개 단서.
+- `explanation`: 지문의 논리적 전개 구조에 따라 왜 해당 선지가 전체를 포괄하는 주제문인지, 그리고 나머지 오답 선지들이 왜 부적절한지 한국어로 명확히 해설하십시오."""
 
 
 def read_env_value(name):
@@ -625,6 +660,7 @@ class FolioHandler(SimpleHTTPRequestHandler):
             "변형 문제" in user_text
             or "빈칸에 들어갈 말" in user_text
             or "이어질 글의 순서" in user_text
+            or "주제문" in user_text
             or payload.get("task") == "transform"
         )
         translate_request = not summary_request and not transform_request and (
@@ -820,6 +856,136 @@ def assert_chunk_schema_consistency(eng, kor, full_kor=""):
             raise AssertionError(f"Invalid or omitted korChunk at index {idx} (eng={e_part!r}): {k_part!r}")
 
 
+def normalize_question_type(raw_type):
+    key = str(raw_type or "").strip().lower().replace("-", "_").replace(" ", "_")
+    if key in ("blank", "blanks", "blank_inference", "cloze"):
+        return "blank"
+    if key in ("ordering", "order", "paragraph_ordering", "sentence_ordering"):
+        return "ordering"
+    if key in ("topic_sentence", "topic", "main_idea", "topic_identification", "main_sentence"):
+        return "topic_sentence"
+    return ""
+
+
+def option_word_count(text):
+    return len(re.findall(r"[A-Za-z0-9가-힣]+(?:['’-][A-Za-z0-9]+)*", str(text or "")))
+
+
+def normalize_transform_payload(text):
+    raw = str(text or "").strip()
+    if raw.startswith("```"):
+        raw = re.sub(r"^```(?:json)?\s*", "", raw)
+        raw = re.sub(r"\s*```$", "", raw)
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError:
+        return text
+    if not isinstance(payload, dict):
+        return text
+
+    grade_code = normalize_grade_level(payload.get("gradeLevel") or payload.get("difficulty") or "G3")
+    grade_label = str(payload.get("gradeLabel") or GRADE_CALIBRATION_PROFILES[grade_code]["label"]).strip()
+    by_type = {}
+
+    def register(item, fallback_type=""):
+        if not isinstance(item, dict):
+            return
+        q_type = normalize_question_type(item.get("questionType") or item.get("type") or fallback_type)
+        if not q_type or q_type in by_type:
+            return
+        normalized_item = dict(item)
+        normalized_item["questionType"] = q_type
+        by_type[q_type] = normalized_item
+
+    if isinstance(payload.get("questions"), list):
+        for q_item in payload["questions"]:
+            register(q_item)
+    if isinstance(payload.get("blank"), dict):
+        register(payload["blank"], "blank")
+    if isinstance(payload.get("blanks"), list):
+        for b_item in payload["blanks"]:
+            register(b_item, "blank")
+    if isinstance(payload.get("ordering"), dict):
+        register(payload["ordering"], "ordering")
+    elif isinstance(payload.get("ordering"), list):
+        for o_item in payload["ordering"]:
+            register(o_item, "ordering")
+    if isinstance(payload.get("topic_sentence"), dict):
+        register(payload["topic_sentence"], "topic_sentence")
+    elif isinstance(payload.get("topicSentence"), dict):
+        register(payload["topicSentence"], "topic_sentence")
+    elif isinstance(payload.get("topic_sentences"), list):
+        for t_item in payload["topic_sentences"]:
+            register(t_item, "topic_sentence")
+
+    ordered_questions = [by_type[t] for t in TRANSFORM_QUESTION_TYPES if t in by_type]
+    if not ordered_questions:
+        return text
+
+    body = {
+        "transcript": str(payload.get("transcript") or ""),
+        "gradeLevel": grade_code,
+        "gradeLabel": grade_label,
+        "questions": ordered_questions,
+        "blanks": [by_type["blank"]] if "blank" in by_type else [],
+        "ordering": [by_type["ordering"]] if "ordering" in by_type else [],
+        "topic_sentence": by_type.get("topic_sentence"),
+    }
+    return json.dumps(body, ensure_ascii=False)
+
+
+def validate_transform_payload(payload):
+    questions = payload.get("questions")
+    if not isinstance(questions, list) or len(questions) != 3:
+        raise AssertionError(f"Expected 3 unique transform questions, got {len(questions) if isinstance(questions, list) else 'non-list'}")
+    seen_types = []
+    for item in questions:
+        if not isinstance(item, dict):
+            raise AssertionError("Transform question item must be an object")
+        q_type = normalize_question_type(item.get("questionType") or item.get("type"))
+        if q_type not in TRANSFORM_QUESTION_TYPES:
+            raise AssertionError(f"Unknown questionType: {q_type!r}")
+        if q_type in seen_types:
+            raise AssertionError(f"Duplicate questionType detected: {q_type!r}")
+        seen_types.append(q_type)
+
+        opts = item.get("options")
+        ans = item.get("answer")
+        if not isinstance(opts, list) or len(opts) != 5:
+            raise AssertionError(f"{q_type}: options must contain exactly 5 items")
+        cleaned_opts = [str(o or "").strip() for o in opts]
+        if any(not o for o in cleaned_opts) or len({o.lower() for o in cleaned_opts}) < 5:
+            raise AssertionError(f"{q_type}: options must be 5 distinct non-empty choices")
+        if not isinstance(ans, int) or not (1 <= ans <= 5):
+            raise AssertionError(f"{q_type}: answer must be integer 1..5, got {ans!r}")
+        if not str(item.get("explanation") or "").strip():
+            raise AssertionError(f"{q_type}: missing explanation")
+
+        if q_type == "blank":
+            passage = str(item.get("passage") or "").strip()
+            if not re.search(r"_{3,}|\[blank\]", passage, re.I):
+                raise AssertionError("blank: passage must contain a blank slot (________)")
+            word_counts = [option_word_count(o) for o in cleaned_opts]
+            answer_wc = word_counts[ans - 1]
+            multi_word_opts = sum(1 for wc in word_counts if wc >= 2)
+            if answer_wc < 2 or multi_word_opts < 4:
+                raise AssertionError(f"blank: trivial single-word options rejected (word_counts={word_counts})")
+        elif q_type == "ordering":
+            if not str(item.get("intro") or "").strip():
+                raise AssertionError("ordering: missing intro")
+            sents = item.get("sentences")
+            if not isinstance(sents, list) or len(sents) != 3:
+                raise AssertionError("ordering: sentences must contain 3 blocks (A, B, C)")
+            if any(not str((s.get("text") if isinstance(s, dict) else s) or "").strip() for s in sents):
+                raise AssertionError("ordering: empty block in sentences")
+        elif q_type == "topic_sentence":
+            if sum(1 for o in cleaned_opts if option_word_count(o) >= 3) < 4:
+                raise AssertionError("topic_sentence: options must be full topic statements/sentences")
+
+    if set(seen_types) != set(TRANSFORM_QUESTION_TYPES):
+        raise AssertionError(f"Missing required question types: got {seen_types}")
+
+
 def response_is_complete(text, kind):
     raw = str(text or "").strip()
     if not raw:
@@ -836,30 +1002,12 @@ def response_is_complete(text, kind):
         sentence = str(payload.get("summary") or payload.get("gist") or "").strip()
         return is_single_summary_sentence(sentence)
     if kind == "transform":
-        blanks = payload.get("blanks")
-        ordering = payload.get("ordering")
-        if not isinstance(blanks, list) or not blanks or not isinstance(ordering, list) or not ordering:
+        try:
+            validate_transform_payload(payload)
+            return True
+        except AssertionError as err:
+            print("변형 문제 정합성 검증 실패:", err, flush=True)
             return False
-        for b_item in blanks:
-            if not isinstance(b_item, dict):
-                return False
-            opts = b_item.get("options")
-            ans = b_item.get("answer")
-            if not isinstance(opts, list) or len(opts) < 5 or not str(b_item.get("passage") or "").strip():
-                return False
-            if not isinstance(ans, int) or not (1 <= ans <= len(opts)):
-                return False
-        for o_item in ordering:
-            if not isinstance(o_item, dict):
-                return False
-            opts = o_item.get("options")
-            sents = o_item.get("sentences")
-            ans = o_item.get("answer")
-            if not isinstance(opts, list) or len(opts) < 5 or not isinstance(sents, list) or len(sents) < 3:
-                return False
-            if not isinstance(ans, int) or not (1 <= ans <= len(opts)):
-                return False
-        return True
     sentences = payload.get("sentences")
     if not isinstance(sentences, list) or not sentences:
         return False
@@ -882,6 +1030,8 @@ def prepare_model_text(text, kind):
         return force_single_summary(text)
     if kind == "translate":
         return validate_chunk_pairs(text)
+    if kind == "transform":
+        return normalize_transform_payload(text)
     return text
 
 
