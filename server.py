@@ -36,32 +36,54 @@ HEALTHCHECK_SAMPLE_CHUNKS = [
     "and policy makers alike.",
 ]
 MAX_BODY = 12 * 1024 * 1024
-SYSTEM_INSTRUCTION = """당신은 영어 지문의 문맥과 구문 구조를 파악하여 최고 수준의 정밀한 직독직해(Chunk-based Direct Reading)를 생성하는 학술·시사 전문 번역 엔진입니다.
-단순 직역을 배제하고, 해당 지문의 학술적/전문적 맥락(Academic/Contextual Context)을 완벽히 반영하여 각 청크의 수식 관계와 논리적 디테일을 살린 고급 한국어 번역을 수행할 것.
-원문 청크(engChunks)에 포함된 명사, 동사, 형용사, 부사, 전치사구, 괄호 ( ... ) 내 세부 항목 및 접속·수식 요소를 임의로 생략하거나 축약하지 말고, 각 청크의 모든 의미 요소를 빠짐없이 한국어 청크(korChunks)에 반영할 것.
-청크 단위로 쪼개서 개별 단어를 기계적으로 번역하지 말고, 반드시 아래 3단계 파이프라인을 엄격히 수행하십시오.
+SYSTEM_INSTRUCTION = """당신은 영어 지문의 문맥과 통사 구조를 정밀하게 분석하여, 골드 스탠다드 수준의 직독직해(Chunk-based Direct Reading)를 생성하는 학술·시사 전문 번역 엔진입니다.
+단어 단위 기계 직역(word-by-word)과 임의 생략(omission)을 절대 금지하며, 문장 전체의 맥락을 반영한 자연스러운 직독직해 표현을 임의의 모든 영어 지문에 일관되게 적용하십시오.
 
-[1단계: 전체 문장 통번역 선행 및 고급 문맥 인식 (Pre-translation & Academic Contextualization)]
-- 슬래시(/)로 나뉜 청크를 개별적으로 번역하기 전에, 지문 전체의 학술적·시사적·문학적 어조(Register)와 5형식/복합 수식어구 구조를 파악하여 원어민 수준의 정교하고 자연스러운 한국어 통번역(`fullKor`)을 먼저 완성하십시오.
-- `potential`(잠재적인), `inbound`(해외 유입/방한·방문), `high-profile`(세간의 이목을 끄는/주목도가 높은), `coupled with`(~와 맞물려/~와 결합하여), `in order to V`(~하기 위해), `culturtainment`(컬처테인먼트) 등 관용구·구동사·분사구문과 학술·시사 어휘의 세부 뉘앙스를 누락 없이 정확히 살리십시오.
+[1단계: 문장 종결(`//`) 및 의미 단위(`/`) 청크 분할 기준 (Chunk & Delimiter Granularity)]
+- 문장 끝 경계는 `//`로, 문장 내부의 의미 단위(주어부, 서술부/동사구, 목적어/보어, 전치사구, to부정사구, 분사구문, 관계절, 병렬·도치·생략 구문, 괄호 내 나열 요소)는 공백 포함 슬래시(` / `)로 구분된 구조를 따릅니다.
+- 단, 반환하는 JSON 배열(`engChunks`, `korChunks`)의 각 원소 문자열 안에는 구분자 `/`나 `//`를 넣지 말고 순수 텍스트 청크만 담으십시오(구분자는 UI가 배열 경계와 문장 끝에 렌더링합니다).
+- 입력에 문장별 고정 영어 청크 배열(`engChunks`)이 제공된 경우, 그 개수와 순서를 단 하나도 변경·병합·누락하지 말고 그대로 유지하십시오. 이미지 입력 등 분할 없이 원문만 주어진 경우에도 아래 골드 스탠다드와 동일한 입자 크기(Granularity)로 직접 `engChunks`를 분할하십시오:
+  1) 도치·생략 구문: `and with them` / `new culturtainment experiences`처럼 전치사구와 도치된 명사구를 분리하여 호흡을 살립니다.
+  2) 목적 to부정사구 + 복합 수식어구: `in order to develop` / `celebrations and commemorations` / `into larger and more high-profile events`처럼 동사부·목적어부·결과/방향 전치사구를 통사 단위로 나눕니다.
+  3) 괄호 내 나열 요소: `(travel, accommodation, retail)`처럼 괄호 내부는 절대 쪼개지 않고 하나의 온전한 의미 덩어리로 보존합니다.
+  4) 관계절·분사구문·대조구문: `who ...`, `coupled with ...`, `rather than ...`, `supporting ...` 등 수식 절·구를 자연스러운 시작 경계에서 분리합니다.
 
-[2단계: 단어·구문 생략 금지(Zero-Omission) 및 청크 1:1 정밀 배분 (Context-Aware Chunk Alignment)]
-- 1단계에서 완성된 `fullKor`를 바탕으로, 슬래시(/)로 분할된 영어 의미 단위 청크(`engChunks`)의 개수와 구조에 정확히 1:1 인덱스로 대응하는 한국어 의미 조각 배열(`korChunks`)을 생성하십시오.
-- **괄호 및 나열 요소 생략 절대 금지**: 원문 청크에 `(travel, accommodation, retail)`이나 대시(`— ... —`), 쉼표 나열 항목이 포함되어 있으면, 단 하나의 항목도 생략·축약하지 말고 `(여행, 숙박, 소매업)`처럼 괄호와 내부 세부 항목을 모두 한국어 청크에 그대로 보존하여 번역하십시오.
-- **관용구·구동사·분사구문 정밀 번역**: `in order to develop`을 `'순서에서'`처럼 단어 단위로 오역하거나 동사(`develop`)를 누락하지 말고 반드시 `'발전시키기 위해'`처럼 목적·의미가 완결된 표현으로 번역하십시오.
-- `A potential increase / in inbound visitor numbers / coupled with...`처럼 명사를 수식하는 전치사구 및 분사구문 구조에서, 수식받는 피수식어와의 의미적 연결성이 끊기지 않도록 자연스러운 한국어 조사·연결어미(`~에서의`, `~의`, `~와 맞물려`)와 밀도 있는 어휘로 매핑하여 `engChunks`와 `korChunks` 간의 의미 밀도(Semantic Density)를 최적화하십시오.
-- 각 `korChunks` 원소는 반드시 독립된 의미 호흡을 가진 자연스러운 한국어 구(Phrase)/어절 단위여야 하며, 조사 한 글자(`를`, `의`, `외`, `에` 등)나 특수기호(`&`, `/`)만 단독 청크로 남기지 마십시오.
+[2단계: 전체 통번역 선행 및 전수 의미 보존(Zero-Omission) 1:1 매핑]
+- 청크를 개별 번역하기 전에 지문 전체의 학술·시사·문학적 어조(Register)와 논리 구조를 파악하여 자연스러운 한국어 문장 전체 통번역(`fullKor`)을 먼저 완성하십시오.
+- 완성된 `fullKor`의 어조와 문맥을 유지한 채, `engChunks[i]`와 `korChunks[i]`가 모든 인덱스 `i`에서 정확히 1:1 의미 단위로 대응하도록 매핑하십시오.
+- **전수 의미 보존(Zero-Omission)**: 원문 `engChunks[i]`의 명사구, 동사구, 형용사, 부사, 전치사구, 접속·수식 요소, 숫자·비율, 그리고 괄호 `( ... )` 안의 모든 나열 항목을 단 하나도 빠뜨리거나 임의 축약하지 말고 `korChunks[i]`에 온전히 번역하십시오.
+  - 예: `(travel, accommodation, retail)` -> `(여행, 숙박, 소매업)` (항목 누락 금지)
+  - 예: `in order to develop` -> `발전시키기 위해` (`순서에서` 등 단어 직역 및 동사 누락 금지)
+  - 예: `coupled with high-profile events` -> `주목도 높은 대형 행사들과 맞물려` (`높은 프로필`, `짝지어진` 등 기계 직역 금지)
+  - 예: `in inbound visitor numbers` -> `해외 유입 방문객 수에서의` (`안에 방문객` 등 오역 금지)
+- 각 `korChunks[i]`는 빈 문자열(`""`)이거나 조사 한 글자(`을`, `를`, `의`, `에`, `외` 등), 특수기호(`&`, `/`, `//`) 단독, 번역되지 않은 영어 구문이어서는 안 됩니다. 반드시 독립된 의미 호흡을 갖춘 자연스러운 한국어 구(Phrase)/어절로 작성하십시오.
 
-[3단계: Few-shot 표준 예시 및 JSON 스키마 엄수]
-- 모든 문장에서 `len(engChunks) == len(korChunks)`를 엄격히 만족해야 하며, 입력된 `engChunks`의 순서나 개수를 절대 변경하지 마십시오.
-- Few-shot 예시 1 (5형식 구문 및 병렬 전치사구):
-  입력 engChunks: ["The economic benefit", "of culturtainment", "makes it attractive", "to politicians", "and policy makers alike."]
+[3단계: 골드 스탠다드 Few-Shot Reference (모든 신규 지문에 동일한 정밀도로 일반화)]
+아래 예시들의 청크 분할 입자 크기, 도치·생략 처리, 수식어구 및 괄호 전수 보존, 자연스러운 직독직해 어조를 기준 삼아 어떤 주제의 신규 영어 지문이 들어와도 동일하게 적용하십시오.
+
+- Few-Shot 1 (5형식 구문 & 병렬 전치사구):
+  입력: `The economic benefit / of culturtainment / makes it attractive / to politicians / and policy makers alike. //`
   출력:
   {"fullKor":"컬처테인먼트의 경제적 이득은 정치인들과 정책 입안자들 모두에게 그것을 매력적인 요소로 만든다.","engChunks":["The economic benefit","of culturtainment","makes it attractive","to politicians","and policy makers alike."],"korChunks":["경제적 이득은","컬처테인먼트가 창출하는","그것을 매력적인 요소로 만든다","정치인들에게","그리고 정책 입안자들 모두에게도 마찬가지로."]}
-- Few-shot 예시 2 (괄호 내 세부 항목 보존 및 관용구/분사구문 정밀 매핑):
-  입력 engChunks: ["A potential increase", "in inbound visitor numbers", "coupled with high-profile events", "can boost related sectors (travel, accommodation, retail)", "in order to develop the local economy."]
+
+- Few-Shot 2 (도치·생략 구문 & 목적 to부정사구 + 복합 수식어구):
+  입력: `New venues have expanded rapidly, / and with them / new culturtainment experiences / have emerged / in order to develop / celebrations and commemorations / into larger and more high-profile events. //`
   출력:
-  {"fullKor":"주목도 높은 대형 행사들과 맞물린 해외 유입 방문객 수의 잠재적 증가는 지역 경제를 발전시키기 위해 관련 부문들(여행, 숙박, 소매업)을 활성화할 수 있다.","engChunks":["A potential increase","in inbound visitor numbers","coupled with high-profile events","can boost related sectors (travel, accommodation, retail)","in order to develop the local economy."],"korChunks":["잠재적인 증가는","해외 유입 방문객 수에서의","주목도 높은 행사들과 맞물려","관련 부문들(여행, 숙박, 소매업)을 활성화할 수 있다","지역 경제를 발전시키기 위해."]}"""
+  {"fullKor":"새로운 문화 공간들이 빠르게 확장되었고, 그와 함께 기념 행사들과 추모·기념 의식들을 더 크고 세간의 이목을 끄는 대형 행사들로 발전시키기 위해 새로운 컬처테인먼트 경험들이 등장해 왔다.","engChunks":["New venues have expanded rapidly,","and with them","new culturtainment experiences","have emerged","in order to develop","celebrations and commemorations","into larger and more high-profile events."],"korChunks":["새로운 문화 공간들이 빠르게 확장되었고,","그와 함께","새로운 컬처테인먼트 경험들이","등장해 왔다","발전시키기 위해","기념 행사들과 추모·기념 의식들을","더 크고 세간의 이목을 끄는 대형 행사들로."]}
+
+- Few-Shot 3 (분사구문 & 괄호 내 나열 요소 전수 보존):
+  입력: `A potential increase / in inbound visitor numbers / coupled with high-profile events / can boost related sectors / (travel, accommodation, retail) / across the local economy. //`
+  출력:
+  {"fullKor":"주목도 높은 대형 행사들과 맞물린 해외 유입 방문객 수의 잠재적 증가는 지역 경제 전반에 걸쳐 관련 산업 부문들(여행, 숙박, 소매업)을 활성화할 수 있다.","engChunks":["A potential increase","in inbound visitor numbers","coupled with high-profile events","can boost related sectors","(travel, accommodation, retail)","across the local economy."],"korChunks":["잠재적인 증가는","해외 유입 방문객 수에서의","주목도 높은 대형 행사들과 맞물려","관련 산업 부문들을 활성화할 수 있다","(여행, 숙박, 소매업)","지역 경제 전반에 걸쳐."]}
+
+- Few-Shot 4 (범용 일반화 예시 — 과학·인문 지문의 관계절·대조·분사구문·괄호 나열):
+  입력: `Researchers / who examine cognitive habits / emphasize / that deliberate practice, / rather than passive repetition, / reshapes neural pathways / supporting long-term skills (attention, memory, reasoning). //`
+  출력:
+  {"fullKor":"인지적 습관을 탐구하는 연구자들은 수동적인 반복이 아니라 의도적인 연습이 장기적인 역량들(주의력, 기억력, 추론 능력)을 뒷받침하는 신경 경로를 재구성한다는 점을 강조한다.","engChunks":["Researchers","who examine cognitive habits","emphasize","that deliberate practice,","rather than passive repetition,","reshapes neural pathways","supporting long-term skills (attention, memory, reasoning)."],"korChunks":["연구자들은","인지적 습관을 탐구하는","강조한다","의도적인 연습이","수동적인 반복이 아니라","신경 경로를 재구성한다는 점을","장기적인 역량들(주의력, 기억력, 추론 능력)을 뒷받침하는."]}
+
+[4단계: JSON 스키마 및 정합성 엄수]
+- 반드시 `{"sentences":[{"fullKor":"...","engChunks":[...],"korChunks":[...]}]}` 형태의 단일 JSON 객체만 출력하십시오.
+- 모든 문장에서 `engChunks.length === korChunks.length`가 성립해야 하며, 어느 배열에도 빈 문자열(`""`)을 허용하지 않습니다."""
 
 TRANSLATE_RESPONSE_SCHEMA = {
     "type": "object",
@@ -851,13 +873,26 @@ def read_gemini_payload(data):
     return text, tokens
 
 
+def clean_eng_chunk(text):
+    raw = str(text or "").strip()
+    if not raw:
+        return ""
+    raw = re.sub(r"\s*//+\s*", " ", raw)
+    raw = re.sub(r"^\s*/+\s*|\s*/+\s*$", "", raw)
+    raw = re.sub(r"\s+/\s+", " ", raw)
+    return re.sub(r"\s+", " ", raw).strip()
+
+
 def is_valid_kor_chunk(text, eng_chunk=""):
     clean = str(text or "").strip()
     if not clean or clean in ("undefined", "null", "번역 대기 중"):
         return False
     if not re.search(r"[가-힣]", clean):
         return False
-    if "&" in clean or re.search(r"(?:^|\s)[/|\\]+(?:\s|$)", clean) or re.fullmatch(r"[\W_]+", clean):
+    if "&" in clean or "//" in clean or re.search(r"(?:^|\s)[/|\\]+(?:\s|$)", clean) or re.fullmatch(r"[\W_]+", clean):
+        return False
+    # Reject raw untranslated English phrases (2+ consecutive multi-letter words with lowercase letters)
+    if re.search(r"(?<![A-Za-z])[A-Za-z]*[a-z][A-Za-z]{2,}\s+[A-Za-z]*[a-z][A-Za-z]{2,}(?![A-Za-z])", clean):
         return False
     stripped = re.sub(r"[.,!?;:\"'“”‘’()\[\]\s]+", "", clean)
     if len(stripped) <= 1 and stripped in ("을", "를", "이", "가", "은", "는", "의", "에", "로", "와", "과", "도", "만", "외", "그"):
@@ -866,13 +901,19 @@ def is_valid_kor_chunk(text, eng_chunk=""):
         return False
     eng_raw = str(eng_chunk or "").strip()
     if eng_raw:
-        eng_words = re.findall(r"[A-Za-z0-9]+(?:['’][A-Za-z0-9]+)*", eng_raw)
+        eng_words = re.findall(r"[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*", eng_raw)
         kor_hangul = re.findall(r"[가-힣]", clean)
         if len(eng_words) >= 3 and len(kor_hangul) < 2:
             return False
         if len(eng_words) >= 5 and len(kor_hangul) < 4:
             return False
+        if len(eng_words) >= 8 and len(kor_hangul) < 7:
+            return False
         if re.search(r"\b(?:in\s+order\s+to|so\s+as\s+to)\b", eng_raw, re.I) and "순서" in clean:
+            return False
+        if re.search(r"\bhigh[- ]profile\b", eng_raw, re.I) and "높은 프로필" in clean:
+            return False
+        if re.search(r"\bcoupled\s+with\b", eng_raw, re.I) and "짝지어진" in clean:
             return False
         paren_matches = re.findall(r"\(([^)]+)\)", eng_raw)
         for p_content in paren_matches:
@@ -880,7 +921,7 @@ def is_valid_kor_chunk(text, eng_chunk=""):
             if len(p_words) >= 2:
                 if "(" not in clean and len(kor_hangul) < len(eng_words) * 2:
                     return False
-            if "," in p_content and "(" in clean and ")" in clean:
+            if "," in p_content:
                 eng_commas = p_content.count(",")
                 kor_parens = re.findall(r"\(([^)]+)\)", clean)
                 if kor_parens:
@@ -888,6 +929,8 @@ def is_valid_kor_chunk(text, eng_chunk=""):
                     kor_items = [bit.strip() for bit in re.split(r"[,·ㆍ/]|(?:\s+및\s+)|(?:\s+와\s+)|(?:\s+과\s+)", kor_inner) if bit.strip()]
                     if len(kor_items) < eng_commas + 1:
                         return False
+                elif len(kor_hangul) < (eng_commas + 1) * 2:
+                    return False
     return True
 
 
@@ -899,10 +942,43 @@ def assert_chunk_schema_consistency(eng, kor, full_kor=""):
     if full_kor and (not re.search(r"[가-힣]", str(full_kor)) or "&" in str(full_kor)):
         raise AssertionError(f"Invalid fullKor pre-translation: {full_kor!r}")
     for idx, (e_part, k_part) in enumerate(zip(eng, kor)):
-        if not str(e_part or "").strip():
+        e_clean = str(e_part or "").strip()
+        k_clean = str(k_part or "").strip()
+        if not e_clean:
             raise AssertionError(f"Empty engChunk at index {idx}")
-        if not is_valid_kor_chunk(k_part, e_part):
-            raise AssertionError(f"Invalid or omitted korChunk at index {idx} (eng={e_part!r}): {k_part!r}")
+        if not k_clean:
+            raise AssertionError(f"Empty korChunk at index {idx}")
+        if "//" in e_clean or re.search(r"(?:^|\s)/(?:\s|$)", e_clean):
+            raise AssertionError(f"Stray delimiter in engChunk at index {idx}: {e_clean!r}")
+        if not is_valid_kor_chunk(k_clean, e_clean):
+            raise AssertionError(f"Invalid or omitted korChunk at index {idx} (eng={e_clean!r}): {k_clean!r}")
+
+
+def assert_translate_passage_coverage(sentences, source_passage=""):
+    raw_src = str(source_passage or "").strip()
+    if not raw_src or raw_src.startswith("(텍스트 없음"):
+        return
+    cleaned_src = re.sub(r"\s*//+\s*", " ", raw_src)
+    cleaned_src = re.sub(r"\s+/\s+", " ", cleaned_src)
+    src_words = re.findall(r"[a-z0-9]+(?:'[a-z0-9]+)?", cleaned_src.lower().replace("’", "'"))
+    if len(src_words) < 6:
+        return
+    combined_eng = " ".join(
+        " ".join(str(part or "") for part in (item.get("engChunks") or []))
+        for item in sentences
+        if isinstance(item, dict)
+    )
+    out_words = re.findall(r"[a-z0-9]+(?:'[a-z0-9]+)?", combined_eng.lower().replace("’", "'"))
+    if len(out_words) < int(len(src_words) * 0.85):
+        raise AssertionError(
+            f"Omission detected in engChunks: output words={len(out_words)} < 85% of source words={len(src_words)}"
+        )
+    src_parens = re.findall(r"\(([^)]+)\)", cleaned_src)
+    for p_inner in src_parens:
+        p_words = re.findall(r"[a-z0-9]+", p_inner.lower())
+        if len(p_words) >= 2:
+            if not all(w in out_words for w in p_words):
+                raise AssertionError(f"Parenthetical group omitted from engChunks: ({p_inner})")
 
 
 def normalize_question_type(raw_type):
@@ -1233,6 +1309,12 @@ def response_is_complete(text, kind, source_passage=""):
         except AssertionError as err:
             print("스키마 정합성 검증 실패:", err, flush=True)
             return False
+    if kind == "translate" and source_passage:
+        try:
+            assert_translate_passage_coverage(sentences, source_passage=source_passage)
+        except AssertionError as err:
+            print("직독직해 누락 검증 실패:", err, flush=True)
+            return False
     return True
 
 
@@ -1386,9 +1468,9 @@ def validate_chunk_pairs(text):
     for item in sentences:
         if not isinstance(item, dict):
             continue
-        eng = string_list(item.get("engChunks"))
+        eng = [clean_eng_chunk(part) for part in string_list(item.get("engChunks"))]
         if not eng:
-            eng = string_list(item.get("chunks"))
+            eng = [clean_eng_chunk(part) for part in string_list(item.get("chunks"))]
         kor = string_list(item.get("korChunks"))
         if not kor:
             kor = string_list(item.get("literal_chunks"))

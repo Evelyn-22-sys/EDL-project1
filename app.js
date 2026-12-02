@@ -41,20 +41,17 @@ var TASKS = {
     title: "직독직해",
     loading: "문장마다 직독직해를 나누고 있습니다.",
     instruction: [
-      "영어 지문을 직독직해 JSON으로만 답하세요. 슬래시(/)가 포함된 문장 전체를 한 번에 통번역한 뒤, 그 결과를 청크로 나눕니다.",
-      "단순 직역을 배제하고, 해당 지문의 학술적/전문적 맥락(Academic/Contextual Context)을 완벽히 반영하여 각 청크의 수식 관계와 논리적 디테일을 살린 고급 한국어 번역을 수행할 것.",
-      "원문 청크(engChunks)에 포함된 명사, 동사, 형용사, 부사, 전치사구, 괄호 ( ... ) 내 세부 항목 및 접속·수식 요소를 임의로 생략하거나 축약하지 말고, 각 청크의 모든 의미 요소를 빠짐없이 한국어 청크(korChunks)에 반영할 것.",
-      "반드시 문장 전체의 자연스러운 한국어 통번역(Full Sentence Translation)을 먼저 수행한 뒤, 슬래시(/)로 분할된 영어 의미 단위 청크(Chunks)의 순서와 개수에 정확히 1:1 대응하도록 한국어 번역 조각들을 배분하여 배열(Array) 형태로 반환할 것. 절대 단어 단위의 직역이나 무작위 토큰 분할을 하지 말 것.",
-      "1. 입력된 각 문장의 fullKor(자연스러운 한국어 문장 전체 통번역)를 먼저 완성하십시오.",
-      "2. 괄호 (travel, accommodation, retail) 같은 세부 나열 항목을 절대 생략하지 말고 (여행, 숙박, 소매업)처럼 모두 번역하여 해당 청크에 포함하십시오.",
-      "3. 관용구·구동사·분사구문(coupled with -> ~와 맞물려, in order to V -> ~하기 위해, high-profile -> 주목도 높은 등)은 단어별 직역('순서에서' 등)을 금지하고 문맥에 맞는 정확한 한국어 표현으로 번역하십시오.",
-      "4. 각 korChunks 원소는 반드시 자연스러운 한국어 어절/구 단위로 구성되어야 하며, '&' 같은 기호나 조사 한 글자('를', '의', '외' 등)만 단독 청크로 남기지 마십시오.",
-      "규칙 1 문장 분할: 마침표, 물음표, 느낌표에서만 문장을 나눕니다. 큰따옴표 안의 온점은 문장을 나누지 않습니다. Mr. Mrs. Ms. Dr. Prof.와 U.S. 같은 약어의 온점도 문장을 나누지 않습니다. 인용문 뒤의 she said, I said 같은 화자 태그는 그 태그 끝의 온점까지 같은 문장으로 둡니다.",
-      "규칙 2: engChunks는 입력 문장에 이미 들어 있는 슬래시 사이의 영어 원문입니다. 슬래시 위치나 청크 개수를 절대 바꾸지 않습니다.",
-      "영어 철자를 한글 발음으로 옮기지 않습니다. 인용 속 인사와 호칭도 그 뜻으로 옮기고, AJ처럼 대문자만 있는 이니셜은 라틴 글자로 남깁니다.",
-      "JSON 원소에는 슬래시와 // 를 넣지 않습니다.",
-      "JSON 형식 및 Few-shot 예시:",
-      '{"sentences":[{"fullKor":"컬처테인먼트의 경제적 이득은 정치인들과 정책 입안자들 모두에게 그것을 매력적인 요소로 만든다.","engChunks":["The economic benefit","of culturtainment","makes it attractive","to politicians","and policy makers alike."],"korChunks":["경제적 이득은","컬처테인먼트가 창출하는","그것을 매력적인 요소로 만든다","정치인들에게","그리고 정책 입안자들 모두에게도 마찬가지로."]},{"fullKor":"주목도 높은 대형 행사들과 맞물린 해외 유입 방문객 수의 잠재적 증가는 지역 경제를 발전시키기 위해 관련 부문들(여행, 숙박, 소매업)을 활성화할 수 있다.","engChunks":["A potential increase","in inbound visitor numbers","coupled with high-profile events","can boost related sectors (travel, accommodation, retail)","in order to develop the local economy."],"korChunks":["잠재적인 증가는","해외 유입 방문객 수에서의","주목도 높은 행사들과 맞물려","관련 부문들(여행, 숙박, 소매업)을 활성화할 수 있다","지역 경제를 발전시키기 위해."]}]}'
+      "영어 지문을 골드 스탠다드 수준의 직독직해 JSON으로만 답하세요. 문장 끝 경계는 //, 문장 내부 의미 단위(주어부, 서술부/동사구, 목적어/보어, 전치사구, to부정사구, 분사구문, 관계절, 병렬·도치·생략 구문, 괄호 내 나열 요소)는 공백 포함 슬래시(/)로 구분된 구조를 따릅니다.",
+      "단어 단위 기계 직역(word-by-word)과 임의 생략(omission)을 절대 금지하며, 문장 전체 맥락을 반영한 자연스러운 직독직해 표현을 모든 신규 지문에 일관되게 적용하십시오.",
+      "1. 각 문장의 학술·시사·문학적 어조를 살려 자연스러운 한국어 전체 통번역(fullKor)을 먼저 완성하십시오.",
+      "2. 입력된 engChunks 배열의 순서와 개수를 절대 변경·병합·누락하지 말고, 각 인덱스(i)의 engChunks[i]와 korChunks[i]가 의미 단위로 정확히 1:1 매칭되도록 배분하십시오.",
+      "3. 전수 의미 보존(Zero-Omission): 명사구·동사구·전치사구·도치/생략 구문(and with them / new ...), 목적 to부정사구(in order to develop / ... / into ...), 괄호 내 세부 나열 항목((travel, accommodation, retail) -> (여행, 숙박, 소매업))을 단 하나도 빠뜨리거나 축약하지 마십시오.",
+      "4. 관용구·구동사·분사구문(in order to V -> ~하기 위해, coupled with -> ~와 맞물려, high-profile -> 주목도 높은, inbound -> 해외 유입)은 단어별 직역('순서에서', '높은 프로필', '짝지어진' 등)을 금지하고 문맥에 맞는 자연스러운 표현으로 번역하십시오.",
+      "5. 모든 문장에서 engChunks.length === korChunks.length를 엄격히 만족해야 하며, 빈 문자열(\"\"), 조사 한 글자('를', '의', '외' 등), 특수기호('&', '/', '//') 단독, 미번역 영어 구문을 절대 남기지 마십시오.",
+      "6. JSON 배열 원소 문자열 내부에는 구분자 / 나 // 를 넣지 않습니다(구분자는 UI가 배열 경계와 문장 끝에 렌더링합니다).",
+      "규칙 문장 분할: 마침표, 물음표, 느낌표에서만 문장을 나눕니다. 큰따옴표 안의 온점, 약어(Mr., Mrs., Dr., U.S. 등)의 온점은 문장을 나누지 않습니다. 인용문 뒤 화자 태그(she said.)는 같은 문장으로 둡니다.",
+      "JSON 형식 및 골드 스탠다드 Few-Shot 예시:",
+      '{"sentences":[{"fullKor":"컬처테인먼트의 경제적 이득은 정치인들과 정책 입안자들 모두에게 그것을 매력적인 요소로 만든다.","engChunks":["The economic benefit","of culturtainment","makes it attractive","to politicians","and policy makers alike."],"korChunks":["경제적 이득은","컬처테인먼트가 창출하는","그것을 매력적인 요소로 만든다","정치인들에게","그리고 정책 입안자들 모두에게도 마찬가지로."]},{"fullKor":"새로운 문화 공간들이 빠르게 확장되었고, 그와 함께 기념 행사들과 추모·기념 의식들을 더 크고 세간의 이목을 끄는 대형 행사들로 발전시키기 위해 새로운 컬처테인먼트 경험들이 등장해 왔다.","engChunks":["New venues have expanded rapidly,","and with them","new culturtainment experiences","have emerged","in order to develop","celebrations and commemorations","into larger and more high-profile events."],"korChunks":["새로운 문화 공간들이 빠르게 확장되었고,","그와 함께","새로운 컬처테인먼트 경험들이","등장해 왔다","발전시키기 위해","기념 행사들과 추모·기념 의식들을","더 크고 세간의 이목을 끄는 대형 행사들로."]},{"fullKor":"주목도 높은 대형 행사들과 맞물린 해외 유입 방문객 수의 잠재적 증가는 지역 경제 전반에 걸쳐 관련 산업 부문들(여행, 숙박, 소매업)을 활성화할 수 있다.","engChunks":["A potential increase","in inbound visitor numbers","coupled with high-profile events","can boost related sectors","(travel, accommodation, retail)","across the local economy."],"korChunks":["잠재적인 증가는","해외 유입 방문객 수에서의","주목도 높은 대형 행사들과 맞물려","관련 산업 부문들을 활성화할 수 있다","(여행, 숙박, 소매업)","지역 경제 전반에 걸쳐."]}]}'
     ].join("\n")
   },
   summary: {
@@ -274,20 +271,23 @@ var TRANSLATE_SCHEMA = {
 };
 
 var TRANSLATE_SYSTEM_PROMPT = [
-  "당신은 영어 지문의 문맥과 구문 구조를 파악하여 최고 수준의 정밀한 직독직해(Chunk-based Direct Reading)를 생성하는 학술·시사 전문 번역 엔진입니다.",
-  "단순 직역을 배제하고, 해당 지문의 학술적/전문적 맥락(Academic/Contextual Context)을 완벽히 반영하여 각 청크의 수식 관계와 논리적 디테일을 살린 고급 한국어 번역을 수행할 것.",
-  "원문 청크(engChunks)에 포함된 명사, 동사, 형용사, 부사, 전치사구, 괄호 ( ... ) 내 세부 항목 및 접속·수식 요소를 임의로 생략하거나 축약하지 말고, 각 청크의 모든 의미 요소를 빠짐없이 한국어 청크(korChunks)에 반영할 것.",
-  "청크 단위로 쪼개서 개별 단어를 기계적으로 번역하지 말고, 반드시 아래 3단계 파이프라인을 엄격히 수행하십시오.",
-  "[1단계: 전체 문장 통번역 선행 및 고급 문맥 인식 (Pre-translation & Academic Contextualization)]",
-  "- 슬래시(/)로 나뉜 청크를 개별적으로 번역하기 전에, 지문 전체의 학술적·시사적·문학적 어조(Register)와 5형식/복합 수식어구 구조를 파악하여 원어민 수준의 정교하고 자연스러운 한국어 통번역(fullKor)을 먼저 완성하십시오.",
-  "- potential(잠재적인), inbound(해외 유입/방한·방문), high-profile(세간의 이목을 끄는/주목도가 높은), coupled with(~와 맞물려/~와 결합하여), in order to V(~하기 위해), culturtainment(컬처테인먼트) 등 관용구·구동사·분사구문과 학술·시사 어휘의 세부 뉘앙스를 누락 없이 정확히 살리십시오.",
-  "[2단계: 단어·구문 생략 금지(Zero-Omission) 및 청크 1:1 정밀 배분 (Context-Aware Chunk Alignment)]",
-  "- 1단계에서 완성된 fullKor를 바탕으로, 슬래시(/)로 분할된 영어 의미 단위 청크(engChunks)의 개수와 구조에 정확히 1:1 인덱스로 대응하는 한국어 의미 조각 배열(korChunks)을 생성하십시오.",
-  "- 괄호 및 나열 요소 생략 절대 금지: 원문 청크에 (travel, accommodation, retail)이나 대시, 쉼표 나열 항목이 포함되어 있으면 단 하나의 항목도 생략·축약하지 말고 (여행, 숙박, 소매업)처럼 괄호와 내부 세부 항목을 모두 한국어 청크에 그대로 보존하여 번역하십시오.",
-  "- 관용구·구동사·분사구문 정밀 번역: in order to develop을 '순서에서'처럼 단어 단위로 오역하거나 동사를 누락하지 말고 반드시 '~을 발전시키기 위해'처럼 목적·의미가 완결된 표현으로 번역하십시오.",
-  "- 각 korChunks 원소는 반드시 독립적으로 읽어도 의미가 통하는 자연스러운 한국어 구(Phrase)/어절 단위여야 하며, 조사 한 글자('를', '의', '외', '에' 등)나 특수기호('&', '/')만 단독 청크로 남기지 마십시오.",
-  "[3단계: 응답 데이터 구조 (JSON Schema)]",
-  "- 응답은 {\"sentences\":[{\"fullKor\":\"...\",\"engChunks\":[\"...\"],\"korChunks\":[\"...\"]}]} 형식의 JSON만 반환하며, 모든 문장에서 len(engChunks) == len(korChunks)를 엄격히 만족해야 합니다."
+  "당신은 영어 지문의 문맥과 통사 구조를 정밀하게 분석하여 골드 스탠다드 수준의 직독직해(Chunk-based Direct Reading)를 생성하는 학술·시사 전문 번역 엔진입니다.",
+  "단어 단위 기계 직역(word-by-word)과 임의 생략(omission)을 절대 금지하며, 문장 전체의 맥락을 반영한 자연스러운 직독직해 표현을 임의의 모든 영어 지문에 일관되게 적용하십시오.",
+  "[1단계: 문장 종결(//) 및 의미 단위(/) 청크 분할 기준]",
+  "- 문장 끝 경계는 //로, 문장 내부의 의미 단위(주어부, 서술부/동사구, 목적어/보어, 전치사구, to부정사구, 분사구문, 관계절, 병렬·도치·생략 구문, 괄호 내 나열 요소)는 공백 포함 슬래시(/)로 구분된 구조를 따릅니다.",
+  "- 단, JSON 배열(engChunks, korChunks)의 각 원소 문자열 안에는 / 나 // 를 넣지 말고 순수 텍스트 청크만 담으십시오.",
+  "- 입력에 문장별 고정 engChunks 배열이 주어지면 개수와 순서를 그대로 유지하고, 이미지 등 원문만 주어지면 골드 스탠다드와 동일한 입자 크기로 분할하십시오.",
+  "[2단계: 전체 통번역 선행 및 전수 의미 보존(Zero-Omission) 1:1 매핑]",
+  "- 먼저 문장 전체의 자연스러운 한국어 통번역(fullKor)을 완성한 뒤, engChunks[i]와 korChunks[i]가 모든 인덱스 i에서 의미 단위로 정확히 1:1 매칭되도록 작성하십시오.",
+  "- 핵심 명사구·동사구·전치사구·도치/생략 구문(and with them / new ...)·목적 수식어구(in order to develop / ... / into ...)·괄호 내 나열 항목((travel, accommodation, retail) -> (여행, 숙박, 소매업))을 단 하나도 누락하거나 축약하지 마십시오.",
+  "- 각 korChunks 원소는 빈 문자열(\"\"), 조사 한 글자('을','를','의','에','외' 등), 특수기호('&','/','//'), 미번역 영어 구문이 되어서는 안 됩니다.",
+  "[3단계: 골드 스탠다드 Few-Shot Reference (신규 지문 일반화 기준)]",
+  '- Few-Shot 1: {"fullKor":"컬처테인먼트의 경제적 이득은 정치인들과 정책 입안자들 모두에게 그것을 매력적인 요소로 만든다.","engChunks":["The economic benefit","of culturtainment","makes it attractive","to politicians","and policy makers alike."],"korChunks":["경제적 이득은","컬처테인먼트가 창출하는","그것을 매력적인 요소로 만든다","정치인들에게","그리고 정책 입안자들 모두에게도 마찬가지로."]}',
+  '- Few-Shot 2 (도치·생략 & 목적 수식어구): {"fullKor":"새로운 문화 공간들이 빠르게 확장되었고, 그와 함께 기념 행사들과 추모·기념 의식들을 더 크고 세간의 이목을 끄는 대형 행사들로 발전시키기 위해 새로운 컬처테인먼트 경험들이 등장해 왔다.","engChunks":["New venues have expanded rapidly,","and with them","new culturtainment experiences","have emerged","in order to develop","celebrations and commemorations","into larger and more high-profile events."],"korChunks":["새로운 문화 공간들이 빠르게 확장되었고,","그와 함께","새로운 컬처테인먼트 경험들이","등장해 왔다","발전시키기 위해","기념 행사들과 추모·기념 의식들을","더 크고 세간의 이목을 끄는 대형 행사들로."]}',
+  '- Few-Shot 3 (분사구문 & 괄호 전수 보존): {"fullKor":"주목도 높은 대형 행사들과 맞물린 해외 유입 방문객 수의 잠재적 증가는 지역 경제 전반에 걸쳐 관련 산업 부문들(여행, 숙박, 소매업)을 활성화할 수 있다.","engChunks":["A potential increase","in inbound visitor numbers","coupled with high-profile events","can boost related sectors","(travel, accommodation, retail)","across the local economy."],"korChunks":["잠재적인 증가는","해외 유입 방문객 수에서의","주목도 높은 대형 행사들과 맞물려","관련 산업 부문들을 활성화할 수 있다","(여행, 숙박, 소매업)","지역 경제 전반에 걸쳐."]}',
+  '- Few-Shot 4 (범용 일반화 — 과학·인문 관계절·대조·분사구문·괄호): {"fullKor":"인지적 습관을 탐구하는 연구자들은 수동적인 반복이 아니라 의도적인 연습이 장기적인 역량들(주의력, 기억력, 추론 능력)을 뒷받침하는 신경 경로를 재구성한다는 점을 강조한다.","engChunks":["Researchers","who examine cognitive habits","emphasize","that deliberate practice,","rather than passive repetition,","reshapes neural pathways","supporting long-term skills (attention, memory, reasoning)."],"korChunks":["연구자들은","인지적 습관을 탐구하는","강조한다","의도적인 연습이","수동적인 반복이 아니라","신경 경로를 재구성한다는 점을","장기적인 역량들(주의력, 기억력, 추론 능력)을 뒷받침하는."]}',
+  "[4단계: JSON 스키마 엄수]",
+  "- 응답은 {\"sentences\":[{\"fullKor\":\"...\",\"engChunks\":[\"...\"],\"korChunks\":[\"...\"]}]} 형식의 JSON만 반환하며, 모든 문장에서 engChunks.length === korChunks.length이고 빈 문자열이 없어야 합니다."
 ].join("\n");
 
 var SUMMARY_SYSTEM_PROMPT = [
@@ -1691,12 +1691,14 @@ function buildUserPrompt(instruction, passage, hasImage, task, gradeLevel) {
   var chunkSpec = "";
   if (passage && instruction.indexOf("직독직해") >= 0) {
     var sentenceList = segmentSentences(passage);
-    source = sentenceList.map(slashSentence).join("\n");
+    source = sentenceList.map(function (sentence) {
+      return slashSentence(sentence) + " //";
+    }).join("\n");
     var specItems = sentenceList.map(function (sentence, idx) {
       var chunks = chunkParts(sentence);
       return (idx + 1) + "번 문장 (총 " + chunks.length + "개 청크): " + JSON.stringify(chunks);
     });
-    chunkSpec = "\n\n[입력 문장별 고정 영어 청크 배열 (engChunks)]\n" + specItems.join("\n") + "\n위 각 문장의 engChunks 배열 순서와 개수를 절대 변경하지 말고, 문장 전체 통번역(fullKor)을 먼저 수행한 뒤 정확히 1:1로 대응하는 korChunks 배열을 반환하세요.";
+    chunkSpec = "\n\n[입력 문장별 고정 영어 청크 배열 (engChunks)]\n" + specItems.join("\n") + "\n위 각 문장의 engChunks 배열 순서와 개수를 절대 변경하지 말고, 문장 전체 통번역(fullKor)을 먼저 수행한 뒤 정확히 1:1로 대응하는 korChunks 배열(빈 문자열 및 누락 금지, 구분자 '/'·'//' 제외)을 반환하세요.";
   }
   var gradeSpec = "";
   if (task === "transform" || instruction.indexOf("변형 문제") >= 0) {
@@ -2185,8 +2187,16 @@ function slashSentenceCompute(sentence) {
     if (prepPos > 0 && isPhrasalParticle(words[prepPos - 1], words[prepPos])) return;
     var i = idiomObjectStart(prepPos);
     var sawHead = false;
+    var endedOnPronoun = false;
+    var objPronoun = /^(me|you|him|her|it|us|them|myself|yourself|himself|herself|itself|ourselves|themselves|whom)$/i;
     while (i < words.length) {
       var word = words[i];
+      if (!sawHead && objPronoun.test(word)) {
+        sawHead = true;
+        endedOnPronoun = true;
+        i += 1;
+        break;
+      }
       if (isFiniteVerb(word, sawHead)) break;
       if (sawHead && /^(i|you|we|they|he|she)$/i.test(word)) break;
       if (sawHead && /^(the|a|an|this|that|these|those)$/i.test(word)) break;
@@ -2216,7 +2226,9 @@ function slashSentenceCompute(sentence) {
       i += 1;
     }
     if (!sawHead || i >= words.length) return;
-    var boundary = isFiniteVerb(words[i], true) || /^(the|a|an|this|that|these|those)$/i.test(words[i]);
+    var boundary = isFiniteVerb(words[i], true)
+      || /^(the|a|an|this|that|these|those)$/i.test(words[i])
+      || (endedOnPronoun && !coordinator.test(words[i]) && !prep.test(words[i]) && !relative.test(words[i]) && !subord.test(words[i]) && /^[A-Za-z0-9]/.test(words[i]));
     if (!boundary) return;
     if (i - last < 1) return;
     breakAt[wordIndexes[i]] = true;
@@ -2232,6 +2244,36 @@ function slashSentenceCompute(sentence) {
     breakAt[wordIndexes[nextPos]] = true;
     last = nextPos;
   }
+  function tryMarkParentheticalList(wordPos) {
+    var tokIdx = wordIndexes[wordPos];
+    if (tokIdx < 1 || tokens[tokIdx - 1] !== "(") return false;
+    var depthBefore = 0;
+    for (var p = 0; p < tokIdx - 1; p += 1) {
+      if (tokens[p] === "(" || tokens[p] === "[") depthBefore += 1;
+      else if ((tokens[p] === ")" || tokens[p] === "]") && depthBefore > 0) depthBefore -= 1;
+    }
+    if (depthBefore !== 0) return false;
+    var closeIdx = -1;
+    var innerCommas = 0;
+    var innerWords = 0;
+    for (var q = tokIdx; q < tokens.length; q += 1) {
+      if (tokens[q] === ")") {
+        closeIdx = q;
+        break;
+      }
+      if (tokens[q] === ",") innerCommas += 1;
+      if (/^[A-Za-z0-9]/.test(tokens[q])) innerWords += 1;
+    }
+    if (closeIdx < 0 || innerCommas < 1 || innerWords < 2) return false;
+    if (wordPos - last < 3) return false;
+    breakAt[tokIdx - 1] = true;
+    last = wordPos;
+    return true;
+  }
+  var contrastPhrase = {
+    "rather than": 1, "instead of": 1, "as well": 1, "such as": 1, "not only": 1, "but also": 1
+  };
+  var presentParticipleHead = /^(supporting|creating|providing|enabling|allowing|leading|causing|resulting|offering|producing|generating|reflecting|revealing|showing|demonstrating|highlighting|shaping|transforming|promoting|encouraging|requiring|involving|including|combining|connecting|linking|driving|using|making|taking|giving|bringing|keeping|leaving|holding|forming|building|developing)$/i;
   if (isInfinitiveTo(0)) markAfterInfinitive(0);
   else if (prep.test(words[0])) markAfterPrepObject(0);
   var clauseSubject = -1;
@@ -2249,6 +2291,7 @@ function slashSentenceCompute(sentence) {
       mark(j);
       continue;
     }
+    if (tryMarkParentheticalList(j)) continue;
     if (openDash(j)) continue;
     if (j === clauseSubject) {
       mark(j);
@@ -2266,8 +2309,27 @@ function slashSentenceCompute(sentence) {
     var wNext2 = (words[j + 2] || "").toLowerCase();
     if ((wLow === "in" && wNext1 === "order" && wNext2 === "to") || (wLow === "so" && wNext1 === "as" && wNext2 === "to")) {
       mark(j, true);
-      j += 2;
+      var afterPurposeObj = j + 4;
+      if (afterPurposeObj < words.length && words.length - afterPurposeObj >= 4) {
+        breakAt[wordIndexes[afterPurposeObj]] = true;
+        last = afterPurposeObj;
+        j += 3;
+      } else {
+        j += 2;
+      }
       continue;
+    }
+    if (contrastPhrase[wLow + " " + wNext1]) {
+      mark(j, true);
+      j += 1;
+      continue;
+    }
+    if (presentParticipleHead.test(word) && j - last >= 3 && words.length - j >= 2) {
+      var prevWord = (words[j - 1] || "").toLowerCase();
+      if (!/^(am|is|are|was|were|be|been|being|by|of|for|in|on|without|after|before|while|when|a|an|the|this|that|these|those|my|your|his|her|our|their|its)$/i.test(prevWord)) {
+        mark(j, true);
+        continue;
+      }
     }
     if (relative.test(word)) mark(j, true);
     else if (coordinator.test(word)) mark(j);
@@ -2476,7 +2538,12 @@ function modelKoreanList(item) {
 }
 
 function chunkKey(text) {
-  return String(text || "").replace(/\s+/g, " ").trim();
+  return String(text || "")
+    .replace(/\s*\/\/+\s*/g, " ")
+    .replace(/^\s*\/+\s*|\s*\/+\s*$/g, "")
+    .replace(/\s+\/\s+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function sameChunkText(left, right) {
@@ -2585,27 +2652,33 @@ function isValidKoreanChunk(text, engChunk) {
   var clean = String(text == null ? "" : text).trim();
   if (!clean || clean === "undefined" || clean === "null" || clean === "번역 대기 중") return false;
   if (!/[가-힣]/.test(clean)) return false;
-  if (clean.indexOf("&") >= 0 || /(?:^|\s)[/|\\]+(?:\s|$)/.test(clean) || /^[\W_]+$/.test(clean)) return false;
+  if (clean.indexOf("&") >= 0 || clean.indexOf("//") >= 0 || /(?:^|\s)[/|\\]+(?:\s|$)/.test(clean) || /^[^A-Za-z0-9가-힣]+$/.test(clean)) return false;
+  if (/\b[A-Za-z]*[a-z][A-Za-z]{2,}\s+[A-Za-z]*[a-z][A-Za-z]{2,}\b/.test(clean)) return false;
   var stripped = clean.replace(/[.,!?;:"'“”‘’()\[\]\s]+/g, "");
   if (/^(을|를|이|가|은|는|의|에|로|와|과|도|만|외|그|그것|그것을|그것은|그것이|만든다|한다|이다|있다|없다|순서에서|순서로)$/.test(stripped)) return false;
   var engRaw = String(engChunk == null ? "" : engChunk).trim();
   if (engRaw) {
-    var engWords = engRaw.match(/[A-Za-z0-9]+(?:['’][A-Za-z0-9]+)*/g) || [];
+    var engWords = engRaw.match(/[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g) || [];
     var korHangul = clean.match(/[가-힣]/g) || [];
     if (engWords.length >= 3 && korHangul.length < 2) return false;
     if (engWords.length >= 5 && korHangul.length < 4) return false;
+    if (engWords.length >= 8 && korHangul.length < 7) return false;
     if (/\b(?:in\s+order\s+to|so\s+as\s+to)\b/i.test(engRaw) && clean.indexOf("순서") >= 0) return false;
+    if (/\bhigh[- ]profile\b/i.test(engRaw) && clean.indexOf("높은 프로필") >= 0) return false;
+    if (/\bcoupled\s+with\b/i.test(engRaw) && clean.indexOf("짝지어진") >= 0) return false;
     var parenMatches = engRaw.match(/\(([^)]+)\)/g) || [];
     for (var i = 0; i < parenMatches.length; i += 1) {
       var pContent = parenMatches[i].slice(1, -1);
       var pWords = pContent.match(/[A-Za-z]+/g) || [];
       if (pWords.length >= 2 && clean.indexOf("(") < 0 && korHangul.length < engWords.length * 2) return false;
-      if (pContent.indexOf(",") >= 0 && clean.indexOf("(") >= 0 && clean.indexOf(")") >= 0) {
+      if (pContent.indexOf(",") >= 0) {
         var engCommas = (pContent.match(/,/g) || []).length;
         var korParenMatch = clean.match(/\(([^)]+)\)/);
         if (korParenMatch) {
           var korItems = korParenMatch[1].split(/[,·ㆍ/]|\s+및\s+|\s+와\s+|\s+과\s+/).map(function (b) { return b.trim(); }).filter(Boolean);
           if (korItems.length < engCommas + 1) return false;
+        } else if (korHangul.length < (engCommas + 1) * 2) {
+          return false;
         }
       }
     }
@@ -5447,21 +5520,44 @@ function localSentenceRow(sentence) {
   };
 }
 
+function translateCoverageOk(sentences, rawPassage) {
+  var src = String(rawPassage || "").replace(/\s*\/\/+\s*/g, " ").replace(/\s+\/\s+/g, " ").trim();
+  if (!src || src.indexOf("(텍스트 없음") === 0) return true;
+  var srcWords = (src.toLowerCase().replace(/’/g, "'").match(/[a-z0-9]+(?:'[a-z0-9]+)?/g) || []);
+  if (srcWords.length < 6) return true;
+  var outText = asArray(sentences).map(function (row) {
+    return asArray(row && row.engChunks).join(" ");
+  }).join(" ");
+  var outWords = (outText.toLowerCase().replace(/’/g, "'").match(/[a-z0-9]+(?:'[a-z0-9]+)?/g) || []);
+  if (outWords.length < Math.floor(srcWords.length * 0.85)) return false;
+  var outSet = {};
+  outWords.forEach(function (w) { outSet[w] = true; });
+  var srcParens = src.match(/\(([^)]+)\)/g) || [];
+  for (var i = 0; i < srcParens.length; i += 1) {
+    var pWords = (srcParens[i].slice(1, -1).toLowerCase().match(/[a-z0-9]+/g) || []);
+    if (pWords.length >= 2 && !pWords.every(function (w) { return outSet[w]; })) return false;
+  }
+  return true;
+}
+
 function normalizeTranslatePayload(data, rawPassage) {
   var source = asArray(data && data.sentences);
   if (!source.length && data && (data.engChunks || data.korChunks)) source = [data];
   var expectedSentences = rawPassage ? segmentSentences(rawPassage) : [];
   var sentences = source.map(function (item, idx) {
     if (!item || typeof item !== "object") return null;
-    var modelEng = asArray(item.engChunks).map(chunkKey).filter(Boolean);
-    if (!modelEng.length) modelEng = asArray(item.chunks).map(chunkKey).filter(Boolean);
+    var rawEngList = asArray(item.engChunks);
+    if (!rawEngList.length) rawEngList = asArray(item.chunks);
+    var hasEmptyEng = rawEngList.some(function (part) { return !chunkKey(part); });
+    var modelEng = rawEngList.map(chunkKey).filter(Boolean);
     var original = String(item.original || expectedSentences[idx] || "").replace(/\s*\/\/+\s*/g, " ").replace(/\s+\/\s+/g, " ").replace(/\s+/g, " ").trim();
     var canonicalEng = expectedSentences[idx] ? chunkParts(expectedSentences[idx]) : (original ? chunkParts(original) : []);
     var engChunks = modelEng.length ? modelEng : canonicalEng;
     if (!engChunks.length) return null;
     var rawKorList = asArray(item.korChunks);
     if (!rawKorList.length) rawKorList = asArray(item.literal_chunks);
-    var rawLengthMatch = rawKorList.length === engChunks.length;
+    var hasEmptyKor = rawKorList.some(function (part) { return !String(part == null ? "" : part).trim(); });
+    var rawLengthMatch = !hasEmptyEng && !hasEmptyKor && rawKorList.length === engChunks.length;
     var rawValid = rawLengthMatch && rawKorList.every(function (kPart, kIdx) {
       return isValidKoreanChunk(postprocessKorChunk(engChunks[kIdx] || "", kPart), engChunks[kIdx] || "");
     });
@@ -5481,6 +5577,7 @@ function normalizeTranslatePayload(data, rawPassage) {
   return {
     transcript: String(data && data.transcript || ""),
     sentences: sentences,
+    coverageOk: translateCoverageOk(sentences, rawPassage),
     demo: false
   };
 }
@@ -5492,13 +5589,16 @@ function sentenceIsReady(item) {
   if (!eng.length || eng.length !== kor.length) return false;
   if (item.rawValid === false) return false;
   return eng.every(function (part, index) {
-    return String(part || "").trim() && isValidKoreanChunk(kor[index], part);
+    var eClean = String(part || "").trim();
+    var kClean = String(kor[index] || "").trim();
+    return Boolean(eClean) && Boolean(kClean) && isValidKoreanChunk(kClean, eClean);
   });
 }
 
 function translationIsReady(data) {
   var sentences = asArray(data && data.sentences);
   if (!sentences.length) return false;
+  if (data && data.coverageOk === false) return false;
   return sentences.every(sentenceIsReady);
 }
 
@@ -5512,11 +5612,14 @@ async function retryIncompleteSentences(data, settings, system, info, temperatur
     var targetSentence = String(row && row.original || asArray(row && row.engChunks).join(" ") || "").trim();
     if (!targetSentence) continue;
     console.warn("누락/불량 의심 문장 개별 재요청 (Sentence Retry):", i + 1, targetSentence);
-    var singlePrompt = buildUserPrompt(info.instruction, targetSentence, false);
+    var singlePrompt = buildUserPrompt(info.instruction, targetSentence, false, "translate");
     try {
       var retryRes;
       if (settings.fromEnv) {
-        retryRes = await askGeminiFromEnv(system, singlePrompt, null, temperature, signal, schema);
+        retryRes = await askGeminiFromEnv(system, singlePrompt, null, temperature, signal, schema, {
+          task: "translate",
+          passage: targetSentence
+        });
       } else if (settings.provider === "gemini") {
         retryRes = await askGemini(settings, system, singlePrompt, null, temperature, signal, schema);
       } else {
